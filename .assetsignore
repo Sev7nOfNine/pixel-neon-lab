@@ -1,0 +1,12 @@
+.git
+.gitignore
+.assetsignore
+.wrangler
+node_modules
+worker
+docs
+README.md
+CREDITS.md
+LICENSE
+wrangler.jsonc
+wrangler.example.jsonc
