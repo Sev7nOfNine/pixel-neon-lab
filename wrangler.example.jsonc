@@ -1,0 +1,14 @@
+// Example Cloudflare Workers config for Pixel Neon Lab.
+// Copy it to wrangler.jsonc, create a KV namespace (npx wrangler kv namespace create SCORES)
+// and put its id below. wrangler.jsonc is git-ignored so your ids stay on your machine.
+{
+  "name": "pixel-neon-lab",
+  "compatibility_date": "2026-12-01",
+  "main": "worker/worker.js",
+  // the static site is served from the repo root ; .assetsignore keeps the worker, docs and notes out
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // the shared high scores (top 50 per game)
+  "kv_namespaces": [ { "binding": "SCORES", "id": "<your-kv-namespace-id>" } ],
+  "preview_urls": false
+  // add "routes" with your own custom domain here if you have one
+}

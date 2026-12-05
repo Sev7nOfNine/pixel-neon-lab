@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Neon Lab</title>
+  <meta name="description" content="Tiny neon apps for Windows, free and open source. Made at night by Mel & Ada.">
+  <meta name="theme-color" content="#0B0820">
+  <meta property="og:title" content="Pixel Neon Lab">
+  <meta property="og:description" content="Tiny neon apps for Windows, free and open source. Made at night by Mel & Ada.">
+  <meta property="og:image" content="assets/img/city.jpg">
+  <link rel="icon" href="assets/img/logo.png">
+  <link rel="preload" as="image" href="assets/img/city.jpg">
+  <link rel="preconnect" href="https://fonts.bunny.net">
+  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=silkscreen:400,700|atkinson-hyperlegible:400,700">
+  <link rel="stylesheet" href="assets/style.css?v=33">
+</head>
+<body>
+  <div class="cable" aria-hidden="true"><span></span></div>
+  <div id="tp" aria-hidden="true"><canvas></canvas><div class="tp-slices"></div><p class="tp-text">TELEPORTING</p></div>
+
+  <nav class="top">
+    <a class="brand" href="#top" data-tp><img src="assets/img/logo.png" alt="" width="34" height="34"><span><b class="c">Pixel Neon</b> <b class="p">Lab</b></span></a>
+    <div class="links">
+      <a href="#top" data-tp>Outside</a>
+      <a href="#lab" data-tp>Lab</a>
+      <a href="#apps" data-tp>Apps</a>
+      <a href="https://github.com/Sev7nOfNine">GitHub</a>
+    </div>
+  </nav>
+
+  <!-- ========== Outside : the city ========== -->
+  <header class="hero" id="top">
+    <div class="city" aria-hidden="true"><img src="assets/img/city.jpg" alt=""></div>
+    <canvas id="rain" aria-hidden="true"></canvas>
+    <div class="scan" aria-hidden="true"></div>
+    <a class="portal" href="#lab" data-tp aria-label="Enter the lab through its window"><span class="portal-tip">Enter the lab</span></a>
+
+    <div class="hero-inner">
+      <h1 class="sign" aria-label="Pixel Neon Lab">
+        <span class="line"><span class="word cyan">Pixel</span> <span class="word cyan">Neon</span></span>
+        <span class="line"><span class="word pink">Lab</span></span>
+      </h1>
+      <p class="tagline">Tiny neon apps for Windows.<br>Free, open source, made at night by Mel &amp; Ada.</p>
+      <div class="cta">
+        <a class="button" href="#lab" data-tp>Enter the lab</a>
+        <a class="button ghost" href="#apps" data-tp>See the apps</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========== Inside : our lab ========== -->
+  <section class="lab" id="lab" aria-labelledby="lab-title">
+    <div class="head">
+      <h2 id="lab-title"><span class="c">Inside</span> <span class="p">the lab</span></h2>
+      <p>Click around. Everything does something. Five games are hiding in here, and they work with a controller.</p>
+      <a class="button ghost small-btn back" href="#top" data-tp>Back outside</a>
+    </div>
+
+    <div class="scene" id="scene">
+      <div class="scene-inner">
+        <img class="room" src="assets/img/lab.jpg" alt="Our lab at night: three monitors, a black coffee, a sleeping cat, neon tubes and the rainy city behind the window" width="4096" height="2336">
+        <div class="window-rain" aria-hidden="true"></div>
+        <div class="flash" aria-hidden="true"></div>
+        <div class="tube tube-pink" aria-hidden="true"></div>
+        <div class="tube tube-blue" aria-hidden="true"></div>
+        <div class="steam" aria-hidden="true"><i></i><i></i><i></i></div>
+
+        <!-- --x --y --w --h : the object's box, in % of the picture -->
+        <button class="spot" data-act="app" data-app="taskbar" style="--x:26.8;--y:35.0;--w:14.9;--h:16.1" aria-label="Left monitor: Pixel Neon Taskbar"><span class="tip">Taskbar</span></button>
+        <button class="spot" data-act="app" data-app="switch" style="--x:42.3;--y:35.0;--w:15.3;--h:16.1" aria-label="Middle monitor: Pixel Neon Switch Pro 2"><span class="tip">Switch Pro 2</span></button>
+        <button class="spot" data-act="app" data-app="smileys" style="--x:58.1;--y:35.0;--w:14.9;--h:16.1" aria-label="Right monitor: Pixel Neon Smileys"><span class="tip">Smileys</span></button>
+        <button class="spot game" data-act="snake" style="--x:6.3;--y:25.1;--w:6.7;--h:13.4" aria-label="The old TV: play Neon Snake"><span class="tip">Neon Snake</span></button>
+        <button class="spot game" data-act="morse" style="--x:41.1;--y:53.9;--w:13.3;--h:4.5" aria-label="The keyboard: play Morse Signal"><span class="tip">Morse Signal</span></button>
+        <button class="spot" data-act="coffee" style="--x:68.3;--y:48.1;--w:4.7;--h:9.6" aria-label="Ada's coffee"><span class="tip">Coffee</span></button>
+        <button class="spot game" data-act="arkaneon" style="--x:55.2;--y:54.6;--w:7.0;--h:4.0" aria-label="The mouse: play Arkaneon"><span class="tip">Arkaneon</span></button>
+        <button class="spot game" data-act="swarm" style="--x:62.6;--y:53.9;--w:4.3;--h:3.8" aria-label="The controller: play Neon Swarm"><span class="tip">Neon Swarm</span></button>
+        <button class="spot" data-act="glitch" style="--x:77.7;--y:30.6;--w:3.1;--h:6.2" aria-label="The tiny screen"><span class="tip">Don't touch</span></button>
+        <button class="spot" data-act="lamp" style="--x:11.0;--y:47.4;--w:2.9;--h:7.9" aria-label="The plasma lamp: change the room's mood"><span class="tip">Mood</span></button>
+        <button class="spot" data-act="cat" style="--x:1.6;--y:72.1;--w:12.9;--h:10.3" aria-label="The sleeping cat"><span class="tip">Shh</span></button>
+        <button class="spot game" data-act="blocks" style="--x:67.9;--y:62.8;--w:6.9;--h:22.7" aria-label="The computer tower: play Neon Blocks"><span class="tip">Neon Blocks</span></button>
+        <button class="spot below" data-act="storm" style="--x:38.4;--y:2.7;--w:23.5;--h:30.2" aria-label="The window: go back outside"><span class="tip">Go outside</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== The apps, side by side ========== -->
+  <section class="apps" id="apps" aria-labelledby="apps-title">
+    <div class="head">
+      <h2 id="apps-title"><span class="c">The</span> <span class="p">apps</span></h2>
+      <p>Small Windows apps we made because we needed them. Free and open source. Click a screen, or "How it works", to see one up close.</p>
+      <div class="exits"><a class="button small-btn" href="#lab" data-tp>Back to the lab</a><a class="button ghost small-btn" href="#top" data-tp>Go outside</a></div>
+    </div>
+
+    <div class="cards">
+      <!-- data-views : "label:file" ; data-themes : file = <app>-<theme>[-<view>].png -->
+      <article class="card panel" id="app-taskbar" data-tone="cyan" data-app="taskbar"
+               data-views="Taskbar:taskbar-neon|Start menu:taskbar-start-menu">
+        <div class="card-top"><img src="assets/img/icons/taskbar.png" alt="" width="40" height="40"><h3>Pixel Neon Taskbar</h3></div>
+        <div class="screen-wrap">
+          <button class="screen" type="button" aria-label="See it bigger">
+            <img class="shot" src="assets/img/themes/taskbar-neon.png" alt="Pixel Neon Taskbar settings window, with a neon city banner and the taskbar look for each moment" width="1120" height="760">
+          </button>
+        </div>
+        <div class="about">
+          <p class="pitch">Your Windows 11 taskbar changes its look with what's on screen.</p>
+          <ul class="feats">
+            <li>Clear, blurred, acrylic, opaque or any color</li>
+            <li>One look for the desktop, another for a full-screen window</li>
+            <li>It colors the Start menu too</li>
+            <li>Starts with Windows, quiet by the clock</li>
+          </ul>
+          <p class="small">A light, neon take on TranslucentTB. Windows 11.</p>
+          <div class="card-btns"><button class="button small-btn more-btn" type="button">How it works</button><a class="button small-btn" href="https://github.com/Sev7nOfNine/pixel-neon-taskbar">Get it on GitHub</a></div>
+        </div>
+        <template class="more">
+          <h4>Why we made it</h4>
+          <p>We loved TranslucentTB, but it can't touch the Start menu. So we rebuilt the idea our way, with a neon window you actually enjoy opening.</p>
+          <h4>What it does</h4>
+          <ul class="feats">
+            <li><b>A look for each moment</b> : empty desktop, a window open, a window maximized, Start open, Search open, Task View, battery saver.</li>
+            <li><b>Five styles</b> for each one : normal, opaque, clear, blur or acrylic, with the color you pick.</li>
+            <li><b>The Start menu</b> gets your color too, something TranslucentTB never did.</li>
+            <li><b>Small details</b> : the thin line on top of the bar, the "Show desktop" corner.</li>
+            <li><b>Rules per window</b> : ignore an app, or give it its own look.</li>
+            <li><b>Always there</b> : starts with Windows, hidden by the clock. Click the icon to open it, right-click for the menu.</li>
+          </ul>
+          <h4>Good to know</h4>
+          <p class="small">Windows 11 only. Your settings stay on your PC. Quitting the app gives you back the normal Windows taskbar.</p>
+        </template>
+      </article>
+
+      <article class="card panel" id="app-switch" data-tone="pink" data-app="switch"
+               data-themes="neon|expanse|lcars|borg|slate|soft|daylight"
+               data-views="Controller:|Settings:settings">
+        <div class="card-top"><img src="assets/img/icons/switch.png" alt="" width="40" height="40"><h3>Pixel Neon Switch Pro 2</h3></div>
+        <div class="screen-wrap">
+          <button class="screen" type="button" aria-label="See it bigger">
+            <img class="shot" src="assets/img/themes/switch-neon.png" alt="Pixel Neon Switch Pro 2 window, with the controller drawing and every button ready to remap" width="1400" height="920">
+          </button>
+        </div>
+        <div class="about">
+          <p class="pitch">Play wireless with your Switch 2 Pro Controller on PC, over Bluetooth.</p>
+          <ul class="feats">
+            <li>Games see an Xbox 360 or PS4 controller</li>
+            <li>Remap every button, even to keys or the mouse</li>
+            <li>A profile for each game</li>
+            <li>Tune the sticks, use the gyro as a mouse</li>
+          </ul>
+          <p class="small">Made for Bluetooth: over USB, Steam already handles it well.</p>
+          <div class="card-btns"><button class="button small-btn more-btn" type="button">How it works</button><a class="button small-btn" href="https://github.com/Sev7nOfNine/pixel-neon-switch-pro-2">Get it on GitHub</a></div>
+        </div>
+        <template class="more">
+          <h4>Why we made it</h4>
+          <p>Plugged in with a cable, Steam already does a great job with this controller. Without the cable, it's another story. We wanted to play wireless, on the couch, with every button where we want it.</p>
+          <h4>What it does</h4>
+          <ul class="feats">
+            <li><b>Wireless</b> : it connects over Bluetooth, and games see a regular Xbox 360 or PS4 controller.</li>
+            <li><b>You see it</b> : the controller drawn big, each button labeled, and it lights up when you press it.</li>
+            <li><b>Remap anything</b> : another button, nothing, a key on your keyboard, a mouse click, media keys, Windows shortcuts. Back buttons GL and GR included.</li>
+            <li><b>Profiles</b> : one per game, ready when you need it.</li>
+            <li><b>Sticks and gyro</b> : tune the sticks, and let the gyro move your mouse.</li>
+            <li><b>For emulators</b> : a Cemuhook motion server. HidHide can hide the real controller so games don't see it twice.</li>
+            <li><b>Quiet</b> : auto-disconnect to save the battery, starts with Windows by the clock.</li>
+          </ul>
+          <h4>Good to know</h4>
+          <p class="small">Needs the free ViGEmBus driver. Windows 10 and 11. Seven themes. Rumble over the USB cable isn't there yet.</p>
+        </template>
+      </article>
+
+      <article class="card panel" id="app-smileys" data-tone="violet" data-app="smileys"
+               data-themes="neon|expanse|lcars|borg|slate|soft|daylight"
+               data-views="Emojis:|Settings:settings">
+        <div class="card-top"><img src="assets/img/icons/smileys.png" alt="" width="40" height="40"><h3>Pixel Neon Smileys</h3></div>
+        <div class="screen-wrap">
+          <button class="screen" type="button" aria-label="See it bigger">
+            <img class="shot" src="assets/img/themes/smileys-neon.png" alt="Pixel Neon Smileys window, with a search box, favorite emojis and emoji families" width="520" height="743">
+          </button>
+        </div>
+        <div class="about">
+          <p class="pitch">Every emoji one click away, and it lands right where you were typing.</p>
+          <ul class="feats">
+            <li>1,870 color emojis, with search</li>
+            <li>Favorites and your own combos</li>
+            <li>Typing shortcuts that work everywhere</li>
+            <li>A Morse and binary translator</li>
+          </ul>
+          <p class="small">Windows 10 and 11. Seven themes.</p>
+          <div class="card-btns"><button class="button small-btn more-btn" type="button">How it works</button><a class="button small-btn" href="https://github.com/Sev7nOfNine/pixel-neon-smileys">Get it on GitHub</a></div>
+        </div>
+        <template class="more">
+          <h4>Why we made it</h4>
+          <p>The Windows emoji panel is tiny and slow to search. We wanted a small window that stays on top, finds an emoji in a second, and never steals your typing.</p>
+          <h4>What it does</h4>
+          <ul class="feats">
+            <li><b>1,870 emojis</b> from Windows 11, in color, sorted in ten families, with skin tones.</li>
+            <li><b>Search</b> by name or keyword (French and English). Enter sends the first one.</li>
+            <li><b>One click</b> and the emoji goes into the window where you were typing. Pick ×3, ×5 or ×10 to send several.</li>
+            <li><b>Favorites and combos</b> : keep the ones you love, build little emoji strings. Right-click to edit.</li>
+            <li><b>Shortcuts everywhere</b> : make your own, like <code>/fire</code> then space in any app to get 🔥.</li>
+            <li><b>Morse and binary</b> : turn a sentence into Morse or binary, or paste some to read it back.</li>
+          </ul>
+          <h4>Good to know</h4>
+          <p class="small">Stays on top if you want, starts with Windows by the clock. Your favorites and shortcuts stay on your PC.</p>
+        </template>
+      </article>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p class="made">Made with love by <b class="c">Mel</b> &amp; <b class="p">Ada</b></p>
+    <p class="morse" aria-label="Mel and Ada, in Morse code"><span class="led" aria-hidden="true"></span><span class="code">-- . .-.. / .-... / .- -.. .-</span></p>
+    <p class="small">Free and open source under the GPL-3.0 · <a href="https://github.com/Sev7nOfNine">GitHub</a></p>
+  </footer>
+
+  <!-- One CRT box for the games and the big pictures -->
+  <dialog class="crt" id="crt">
+    <div class="crt-head"><b class="crt-title"></b><button class="crt-close" type="button" aria-label="Close">✕</button></div>
+    <div class="crt-body"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/games.js?v=33" defer></script>
+  <script src="assets/main.js?v=33" defer></script>
+</body>
+</html>
