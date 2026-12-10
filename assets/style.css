@@ -506,3 +506,45 @@ body.meltdown > *:not(dialog):not(#tp):not(.toast) { animation: glitch .38s step
 .ark-canvas { height: min(80vh, 780px); }
 .game-canvas { max-width: 860px; }
 .crt:has(.game-canvas) { width: min(96vw, 920px); }
+
+/* The game box tools (Mel, 10/12/2026) : a volume knob and the big screen */
+/* Bilou's pinball (10/12/2026) : the little one on the crate, and its table */
+.flip-canvas { cursor: default; aspect-ratio: 3 / 4; }
+.keys-pick { --tone: var(--cyan); margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; color: var(--dim); font-size: .9rem; }
+.crt-in { position: relative; }
+.crt-tools { display: flex; align-items: center; gap: .5rem; position: relative; z-index: 2; }
+.crt:not(.game) .vol, .crt:not(.game) .crt-full { display: none; }
+.crt-body:focus { outline: none; }
+.vol { display: flex; align-items: center; gap: .45rem; padding-right: .3rem; }
+.vol-mute, .crt-full { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; background: none; border: 1px solid rgba(242, 237, 255, .2); border-radius: 6px; color: var(--cyan); cursor: pointer; }
+.vol-mute:hover, .crt-full:hover { border-color: var(--pink); color: var(--pink); box-shadow: 0 0 10px rgba(255, 95, 184, .5); }
+.vol-mute svg, .crt-full svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
+.vol-mute svg path:first-child { fill: currentColor; stroke: none; }
+.vol .x, .vol.off .w1, .vol.off .w2, .vol.low .w2 { display: none; }
+.vol.off .x { display: block; }
+.vol.off .vol-mute { color: var(--pink); }
+.vol-range {
+  -webkit-appearance: none; appearance: none; width: clamp(70px, 14vw, 130px); height: 6px; margin: 0; border-radius: 3px; cursor: pointer;
+  background: linear-gradient(90deg, var(--cyan) var(--p, 100%), rgba(242, 237, 255, .16) var(--p, 100%));
+  box-shadow: 0 0 10px rgba(72, 229, 255, .35);
+}
+.vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 16px; border-radius: 3px; background: var(--pink); border: 0; box-shadow: 0 0 10px var(--pink), 0 0 2px #fff inset; }
+.vol-range::-moz-range-thumb { width: 12px; height: 16px; border-radius: 3px; background: var(--pink); border: 0; box-shadow: 0 0 10px var(--pink); }
+.vol-range:focus { outline: none; }
+.vol-num { font: 700 .72rem var(--pixel); color: var(--cyan); width: 2.3em; text-align: right; font-variant-numeric: tabular-nums; }
+.vol.off .vol-num { color: var(--pink); }
+.crt-full .in, .crt-full.on .out { display: none; }
+.crt-full.on .in { display: block; }
+.crt-full.on { color: var(--pink); border-color: var(--pink); }
+
+/* The big screen : the game alone on the whole screen. --top is measured by main.js (what sits above the canvas). */
+.crt.max { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border-radius: 0; box-shadow: none; }
+.crt.max .crt-in { height: 100%; }
+.crt-in:fullscreen { width: 100vw; height: 100vh; background: radial-gradient(ellipse at center, #0b0826 40%, #040310); color: var(--text); }
+.crt-in:fullscreen, .crt.max .crt-in { display: flex; flex-direction: column; }
+.crt-in:fullscreen .crt-body, .crt.max .crt-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgba(72, 229, 255, .4) transparent; }
+.crt-in:fullscreen .blocks-canvas, .crt.max .blocks-canvas { max-height: none; height: min(calc(100vh - var(--top, 90px) - var(--under, 3.4rem)), calc((100vw - 2rem) * 500 / 420)); }
+.crt-in:fullscreen .ark-canvas, .crt.max .ark-canvas { max-height: none; height: min(calc(100vh - var(--top, 90px) - var(--under, 3.4rem)), calc((100vw - 2rem) * 560 / 480)); }
+.crt-in:fullscreen .game-canvas, .crt.max .game-canvas { max-width: none; width: min(calc(100vw - 2rem), calc((100vh - var(--top, 120px) - var(--under, 3.4rem)) * 1.5)); image-rendering: auto; }
+.crt-in:fullscreen .howto, .crt.max .howto { font-size: 1.1rem; }
+@media (pointer: coarse) { .crt-in, .crt.max { --under: 9.5rem; } }

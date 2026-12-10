@@ -13,7 +13,7 @@
   <link rel="preload" as="image" href="assets/img/city.jpg">
   <link rel="preconnect" href="https://fonts.bunny.net">
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=silkscreen:400,700|atkinson-hyperlegible:400,700">
-  <link rel="stylesheet" href="assets/style.css?v=33">
+  <link rel="stylesheet" href="assets/style.css?v=41">
 </head>
 <body>
   <div class="cable" aria-hidden="true"><span></span></div>
@@ -53,18 +53,19 @@
   <section class="lab" id="lab" aria-labelledby="lab-title">
     <div class="head">
       <h2 id="lab-title"><span class="c">Inside</span> <span class="p">the lab</span></h2>
-      <p>Click around. Everything does something. Five games are hiding in here, and they work with a controller.</p>
+      <p>Click around. Everything does something. Six games are hiding in here, and they work with a controller.</p>
       <a class="button ghost small-btn back" href="#top" data-tp>Back outside</a>
     </div>
 
     <div class="scene" id="scene">
       <div class="scene-inner">
-        <img class="room" src="assets/img/lab.jpg" alt="Our lab at night: three monitors, a black coffee, a sleeping cat, neon tubes and the rainy city behind the window" width="4096" height="2336">
+        <img class="room" src="assets/img/lab.jpg?v=41" alt="Our lab at night: three monitors, a black coffee, a sleeping cat, neon tubes and the rainy city behind the window" width="4096" height="2336">
         <div class="window-rain" aria-hidden="true"></div>
         <div class="flash" aria-hidden="true"></div>
         <div class="tube tube-pink" aria-hidden="true"></div>
         <div class="tube tube-blue" aria-hidden="true"></div>
         <div class="steam" aria-hidden="true"><i></i><i></i><i></i></div>
+        <!-- Bilou's little pinball is painted in the room itself, on the crate under the big plant (Tripo repainted that corner, Ada sewed it back : POUR ADA/Outils/recoudre-coin.py) -->
 
         <!-- --x --y --w --h : the object's box, in % of the picture -->
         <button class="spot" data-act="app" data-app="taskbar" style="--x:26.8;--y:35.0;--w:14.9;--h:16.1" aria-label="Left monitor: Pixel Neon Taskbar"><span class="tip">Taskbar</span></button>
@@ -79,6 +80,7 @@
         <button class="spot" data-act="lamp" style="--x:11.0;--y:47.4;--w:2.9;--h:7.9" aria-label="The plasma lamp: change the room's mood"><span class="tip">Mood</span></button>
         <button class="spot" data-act="cat" style="--x:1.6;--y:72.1;--w:12.9;--h:10.3" aria-label="The sleeping cat"><span class="tip">Shh</span></button>
         <button class="spot game" data-act="blocks" style="--x:67.9;--y:62.8;--w:6.9;--h:22.7" aria-label="The computer tower: play Neon Blocks"><span class="tip">Neon Blocks</span></button>
+        <button class="spot game" data-act="flipper" style="--x:85.2;--y:71.4;--w:5.4;--h:9.7" aria-label="The little pinball on the crate: play Neon Flipper"><span class="tip">Neon Flipper</span></button>
         <button class="spot below" data-act="storm" style="--x:38.4;--y:2.7;--w:23.5;--h:30.2" aria-label="The window: go back outside"><span class="tip">Go outside</span></button>
       </div>
     </div>
@@ -215,13 +217,27 @@
 
   <!-- One CRT box for the games and the big pictures -->
   <dialog class="crt" id="crt">
-    <div class="crt-head"><b class="crt-title"></b><button class="crt-close" type="button" aria-label="Close">✕</button></div>
-    <div class="crt-body"></div>
+    <div class="crt-in">
+      <div class="crt-head">
+        <b class="crt-title"></b>
+        <div class="crt-tools">
+          <span class="vol" title="Volume ( - and + )">
+            <button class="vol-mute" type="button" aria-label="Sound on or off"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="w1" d="M11 6v4"/><path class="w2" d="M13 4v8"/><path class="x" d="M11 6l4 4M15 6l-4 4"/></svg></button>
+            <input class="vol-range" type="range" min="0" max="100" step="5" value="100" aria-label="Volume">
+            <b class="vol-num">100</b>
+          </span>
+          <button class="crt-full" type="button" aria-label="Big screen" title="Big screen ( F )"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="out" d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/><path class="in" d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg></button>
+          <button class="crt-close" type="button" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="crt-body" tabindex="-1" autofocus></div>
+    </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="assets/games.js?v=33" defer></script>
-  <script src="assets/main.js?v=33" defer></script>
+  <script src="assets/games.js?v=41" defer></script>
+  <script src="assets/flipper.js?v=41" defer></script>
+  <script src="assets/main.js?v=41" defer></script>
 </body>
 </html>

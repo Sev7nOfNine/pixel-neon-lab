@@ -6,7 +6,7 @@ All the code in this repository (HTML, CSS, JavaScript, the Worker) is written b
 
 ## Images
 
-- The city, the lab and the four game backgrounds (`assets/img/city.jpg`, `assets/img/lab.jpg`, `assets/img/games/*`) were generated for this project with Tripo Studio (GPT Image).
+- The city, the lab (and the little pinball painted in its corner), the pinball table and the game backgrounds (`assets/img/city.jpg`, `assets/img/lab.jpg`, `assets/img/games/*`) were generated for this project with Tripo Studio (GPT Image).
 - The logo, the app icons and the app screenshots (`assets/img/logo.png`, `assets/img/icons/*`, `assets/img/themes/*`) come from our own apps.
 - The game sprites, bricks and blocks are drawn in code, at runtime.
 

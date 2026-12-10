@@ -184,6 +184,7 @@ function lab() {
     },
     blocks: () => openCrt('Neon Blocks', PNL.blocks),
     arkaneon: () => openCrt('Arkaneon', PNL.arkaneon),
+    flipper: () => openCrt('Neon Flipper', PNL.flipper),
     // the window takes you back outside, with a flash of lightning on the way
     storm: () => {
       flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
@@ -199,15 +200,80 @@ function openCrt(title, render, big = false) {
   const d = document.getElementById('crt');
   d.querySelector('.crt-title').textContent = title;
   d.classList.toggle('big', big);
+  // a game gets the volume knob and the big screen ; a picture doesn't need them
+  d.classList.toggle('game', GAMES.includes(render));
   stopGame && stopGame(); stopGame = render(d.querySelector('.crt-body')) || null;
   if (!d.open) d.showModal();
 }
+const GAMES = [PNL.snake, PNL.morse, PNL.swarm, PNL.blocks, PNL.arkaneon, PNL.flipper];
 function crtBox() {
-  const d = document.getElementById('crt');
+  const d = document.getElementById('crt'), box = d.querySelector('.crt-in');
   d.querySelector('.crt-close').onclick = () => d.close();
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
+
+  // ----- the volume knob : one volume for every game, kept on this computer -----
+  const range = d.querySelector('.vol-range'), num = d.querySelector('.vol-num'), mute = d.querySelector('.vol-mute'), vol = d.querySelector('.vol');
+  let before = PNL.vol || 1;                      // where the sound comes back after a mute
+  const showVol = () => {
+    const p = Math.round(PNL.vol * 100);
+    range.value = p; num.textContent = p; range.style.setProperty('--p', p + '%');
+    vol.classList.toggle('off', p === 0); vol.classList.toggle('low', p > 0 && p < 50);
+  };
+  const setVol = v => { if (v > 0) before = v; PNL.setVol(v); showVol(); };
+  range.addEventListener('input', () => setVol(range.value / 100));
+  // the keys go back to the game as soon as the knob is let go
+  const back = () => d.querySelector('.crt-body').focus({ preventScroll: true });
+  range.addEventListener('change', () => { back(); PNL.beep(660, 70); });
+  range.addEventListener('keydown', e => e.preventDefault());
+  mute.onclick = () => { setVol(PNL.vol ? 0 : before); back(); PNL.beep(660, 70); };
+  showVol();
+
+  // ----- the big screen : the game alone on the whole screen (or the whole page, where a phone says no) -----
+  const full = d.querySelector('.crt-full');
+  const canFull = !!(box.requestFullscreen && document.fullscreenEnabled);
+  const isBig = () => document.fullscreenElement === box || d.classList.contains('max');
+  const showBig = () => { const on = isBig(); full.classList.toggle('on', on); full.setAttribute('aria-pressed', String(on)); };
+  const toggleBig = () => {
+    if (document.fullscreenElement === box) document.exitFullscreen();
+    else if (d.classList.contains('max')) d.classList.remove('max');
+    else if (canFull) {
+      // a browser that says no, or never answers : the game takes the whole page instead
+      const page = () => { if (d.open && document.fullscreenElement !== box) { d.classList.add('max'); showBig(); } };
+      box.requestFullscreen().catch(page); setTimeout(page, 500);
+    }
+    else d.classList.add('max');
+    showBig(); back();
+  };
+  full.onclick = toggleBig;
+  // what sits above the canvas (the title bar, the score line) : the style sheet gives the canvas all the rest
+  const body = d.querySelector('.crt-body');
+  const measure = () => {
+    const cv = body.querySelector('canvas'); if (!cv || !d.open) return;
+    // counted with offsets, not with what the eye sees : the box may be in the middle of its opening animation
+    let top = 0;
+    for (let el = cv; el && el !== box && el !== d; el = el.offsetParent) top += el.offsetTop;
+    box.style.setProperty('--top', Math.ceil(top) + 'px');
+  };
+  new MutationObserver(measure).observe(body, { childList: true });
+  addEventListener('resize', measure);
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement === box) d.classList.remove('max'); showBig(); measure(); });
+  new MutationObserver(measure).observe(d, { attributes: true, attributeFilter: ['class', 'open'] });
+
+  // - and + for the volume, F for the big screen. Not while a name is being typed, not in Morse (letters are answers).
+  addEventListener('keydown', e => {
+    if (!d.open || !d.classList.contains('game') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === '-' || e.key === '_') { setVol(PNL.vol - .1); PNL.beep(520, 60); }
+    else if (e.key === '+' || e.key === '=') { setVol(PNL.vol + .1); PNL.beep(780, 60); }
+    else if ((e.key === 'f' || e.key === 'F') && !e.repeat && !d.querySelector('[data-letter]')) toggleBig();
+  });
+
   // the close event comes a moment later : if the box was opened again meanwhile, keep the new game
-  d.addEventListener('close', () => { if (d.open) return; stopGame && stopGame(); stopGame = null; d.querySelector('.crt-body').innerHTML = ''; });
+  d.addEventListener('close', () => {
+    if (d.open) return;
+    if (document.fullscreenElement === box) document.exitFullscreen();
+    d.classList.remove('max'); showBig();
+    stopGame && stopGame(); stopGame = null; d.querySelector('.crt-body').innerHTML = '';
+  });
 }
 
 // ---------- One app, big, alone : its picture, its themes and views, its words ----------
