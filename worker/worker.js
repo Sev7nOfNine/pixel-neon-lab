@@ -1,12 +1,12 @@
 // Pixel Neon Lab : the Worker behind pixelneonlab.com (Mel & Ada, 05/12/2026).
 // The site itself is static files (env.ASSETS). Only /api/* runs here : the shared high scores.
-// Never served : this file lives outside assets/ and is listed in .assetsignore (see wrangler.example.jsonc).
+// Never served : this file lives outside assets\ and is copied next to the site by publier.ps1.
 //
 // GET  /api/scores?game=<snake|blocks|arkaneon|swarm>  -> { game, top: [{ name, score, date }] }  (top 10)
 // POST /api/scores  { game, name, score }               -> { ok, rank, top }  (rank 1..50, or 0 if not kept)
 // KV "SCORES" : "top:<game>" = the best 50 as JSON ; "ip:<hash>" = time of the last write (one per 10 s).
 
-const GAMES = ['snake', 'blocks', 'arkaneon', 'swarm'];
+const GAMES = ['snake', 'blocks', 'arkaneon', 'swarm', 'flipper'];
 const NAME = /^[A-Za-z0-9 _.-]{1,12}$/;
 const MAX_SCORE = 50000000, KEEP = 50, SHOW = 10, WAIT_MS = 10000;
 const ORIGINS = ['https://pixelneonlab.com', 'https://www.pixelneonlab.com'];

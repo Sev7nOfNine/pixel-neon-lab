@@ -4,7 +4,7 @@
 
 # Pixel Neon Lab
 
-**Tiny neon apps for Windows. Five little arcade games hidden in a lab. Made at night.**
+**Tiny neon apps for Windows. Six little arcade games hidden in a lab. Made at night.**
 
 [pixelneonlab.com](https://pixelneonlab.com) · plain HTML, CSS and JavaScript · no build · no trackers
 
@@ -74,13 +74,20 @@ On the controller. Our own neon invaders, shields and a bonus saucer. The swarm 
 </tr>
 </table>
 
+### Neon Flipper + *Silver Ball Boogie*
+On the crate in the corner, under the big plant. A little pinball: two flippers, three bumpers, two slingshots, and four letters on the walls, **N E O N**. Light them all and the next level starts, everything is worth more, and the band changes its song: *Silver Ball Boogie* (a twelve-bar blues that swings), *Tilt Warning* (surf, A minor), *Extra Ball* (D major). Every bumper plays a note of the chord, and a lost ball counts its bonus out loud, beep by beep. The table was painted over a sketch of the game's own walls, so the ball bounces where you see a wall.
+
+### More comfort
+
+Every game has a **volume** knob in its title bar (and the `-` and `+` keys), a **big screen** button (or `F`), sharp pictures up to 4K, and **one song per level**: four songs per game, each in the game's own kind of music. Neon Blocks can be played with **two hands** (the left hand moves, the right hand turns, keeps and drops) or with the arrows alone.
+
 ### Play with a controller
 
 Any controller your browser sees works (standard mapping). **Start** or **A** launches a game and plays again after a game over. In Neon Swarm, **A** or **R2** shoots, and holding it keeps firing by itself.
 
 ### Online high scores
 
-Neon Snake, Neon Blocks, Arkaneon and Neon Swarm share a **Top 10 online**. Make it in and you type your name arcade style, with the keyboard or the controller. Without the API (offline, or a plain local server), the games simply play as usual.
+Neon Snake, Neon Blocks, Arkaneon, Neon Swarm and Neon Flipper share a **Top 10 online**. Make it in and you type your name arcade style, with the keyboard or the controller. Without the API (offline, or a plain local server), the games simply play as usual.
 
 <div align="center"><img src="docs/high-scores.png" alt="Top 10 online after a game over" width="70%"></div>
 
@@ -104,7 +111,7 @@ The site runs on **Cloudflare Workers** with static assets, and the scores live 
 
 The Worker (`worker/worker.js`) only answers `/api/*`, everything else is served as static files. `.assetsignore` keeps the worker, the docs and the config out of the public files. Add your own domain to the allowed origins at the top of `worker/worker.js`.
 
-The API: `GET /api/scores?game=snake|blocks|arkaneon|swarm` returns the top 10, `POST /api/scores` with `{ game, name, score }` adds a score (one write every 10 seconds per visitor; only a hash of the address is kept, for 60 seconds).
+The API: `GET /api/scores?game=snake|blocks|arkaneon|swarm|flipper` returns the top 10, `POST /api/scores` with `{ game, name, score }` adds a score (one write every 10 seconds per visitor; only a hash of the address is kept, for 60 seconds).
 
 ## Project layout
 
@@ -112,7 +119,8 @@ The API: `GET /api/scores?game=snake|blocks|arkaneon|swarm` returns the top 10, 
 index.html          the whole page
 assets/style.css    the neon
 assets/main.js      the city, the lab, the teleport, the apps
-assets/games.js     the five games, their music and the high scores
+assets/games.js     five games, their music and the high scores
+assets/flipper.js   Neon Flipper, the pinball, and its three songs
 assets/img/         backgrounds, logo, icons, app screenshots
 worker/worker.js    the high score API (Cloudflare Worker + KV)
 ```

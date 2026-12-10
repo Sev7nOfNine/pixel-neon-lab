@@ -4,23 +4,37 @@ window.PNL = window.PNL || {};
 
 // ---------- Sound : tiny square beeps, made on the spot ----------
 PNL.audio = null;
+PNL.ctx = () => (PNL.audio = PNL.audio || new (window.AudioContext || window.webkitAudioContext)());
+// One volume for the whole lab (Mel, 10/12/2026) : every sound goes through this knob.
+// 0 to 1, kept on this computer ; the ear hears in squares, so the gain is the square of it.
+PNL.master = null;
+PNL.vol = (() => { let v = NaN; try { v = parseFloat(localStorage.getItem('pnl-volume')); } catch (e) { } return isFinite(v) ? Math.min(1, Math.max(0, v)) : .6; })();   // a first visit starts at 60 : kind to headphones
+PNL.out = () => {
+  const a = PNL.ctx();
+  if (!PNL.master || PNL.master.context !== a) { PNL.master = a.createGain(); PNL.master.gain.value = PNL.vol * PNL.vol; PNL.master.connect(a.destination); }
+  return PNL.master;
+};
+PNL.setVol = v => {
+  PNL.vol = Math.min(1, Math.max(0, Math.round(v * 20) / 20));
+  try { localStorage.setItem('pnl-volume', PNL.vol); } catch (e) { }
+  if (PNL.master) PNL.master.gain.value = PNL.vol * PNL.vol;
+  return PNL.vol;
+};
 PNL.beep = (freq = 660, ms = 80, vol = .05, type = 'square') => {
   try {
-    PNL.audio = PNL.audio || new (window.AudioContext || window.webkitAudioContext)();
-    const a = PNL.audio, o = a.createOscillator(), g = a.createGain();
+    const a = PNL.ctx(), o = a.createOscillator(), g = a.createGain();
     o.type = type; o.frequency.value = freq;
     g.gain.setValueAtTime(vol, a.currentTime);
     g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + ms / 1000);
-    o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + ms / 1000 + .02);
+    o.connect(g).connect(PNL.out()); o.start(); o.stop(a.currentTime + ms / 1000 + .02);
   } catch (e) { /* no sound, no problem */ }
 };
 PNL.zap = () => { // the teleport sound : a falling sweep
   try {
-    PNL.audio = PNL.audio || new (window.AudioContext || window.webkitAudioContext)();
-    const a = PNL.audio, o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    const a = PNL.ctx(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
     o.type = 'sawtooth'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(90, t + .7);
     g.gain.setValueAtTime(.04, t); g.gain.exponentialRampToValueAtTime(.0001, t + .8);
-    o.connect(g).connect(a.destination); o.start(); o.stop(t + .85);
+    o.connect(g).connect(PNL.out()); o.start(); o.stop(t + .85);
   } catch (e) { }
 };
 
@@ -39,10 +53,12 @@ PNL.snake = body => {
   let best = +localStorage.getItem('pnl-snake-best') || 0; bEl.textContent = best;
   let snake, dir, queue, food, score, alive, started, timer, speed;
   // the music : slow and calm, it starts with the game box and never speeds up
-  const chip = new PNL.Chip(PNL.songs.drive);
+  // four calm songs : every game starts on the next one, and the song turns every 8 pixels eaten
+  let games = 0;
+  const chip = new PNL.Chip(PNL.track('snake', 0));
   chip.setMuted(localStorage.getItem('pnl-music-off') === '1');
   const muteHint = body.querySelector('.mute-hint');
-  const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : 'Music on (M)'; };
+  const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : '♪ ' + chip.song.name + ' (M)'; };
   showMute();
   let pulse = 0, pulseT = performance.now();
   chip.onBeat = kind => { pulse = kind === 'kick' ? 1 : .6; };
@@ -51,6 +67,7 @@ PNL.snake = body => {
   const reset = () => {
     snake = [{ x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }];
     dir = { x: 1, y: 0 }; queue = []; score = 0; speed = 130; alive = true; started = false;
+    chip.setSong(PNL.track('snake', games++)); showMute();
     sEl.textContent = 0; place(); draw(); text('ARROW, START OR A');
     PNL.hs.hide(body); PNL.hs.fill(body, 'snake');
   };
@@ -83,7 +100,8 @@ PNL.snake = body => {
     snake.unshift(h);
     if (h.x === food.x && h.y === food.y) {
       score++; sEl.textContent = score; place();
-      { const ch = PNL.songs.drive.chordNow(chip); chip.tone('triangle', ch[score % 4] + 12, chip.a.currentTime + .01, .35, .12, .5); }
+      { const ch = chip.song.chordNow(chip); chip.tone('triangle', ch[score % 4] + 12, chip.a.currentTime + .01, .35, .12, .5); }
+      if (score % 8 === 0 && chip.setSong(PNL.track('snake', games - 1 + score / 8))) showMute();
       speed = Math.max(60, 130 - score * 3); clearInterval(timer); timer = setInterval(tick, speed);
     } else snake.pop();
     draw();
@@ -126,6 +144,8 @@ PNL.snake = body => {
   });
   const blink = setInterval(() => { draw(); if (!alive || !started) text(alive ? 'ARROW, START OR A' : (score > 0 && score === best ? 'NEW BEST ! ' + score : 'GAME OVER · START TO PLAY')); }, 60);
   PNL._snake = () => ({ dir: [dir.x, dir.y], waiting: queue.length, head: [snake[0].x, snake[0].y], alive, started });
+  // what a player sees on the screen, as copies (Ada plays it from POUR ADA/Outils/ada-joue-tout.js, read only)
+  PNL._snakeView = () => ({ W, H, body: snake.map(p => [p.x, p.y]), food: [food.x, food.y], score, alive, started });
   reset(); cv.focus();
   return () => { clearInterval(timer); clearInterval(blink); stopPad(); chip.stop(); removeEventListener('keydown', onKey); };
 };
@@ -288,12 +308,11 @@ addEventListener('gamepadconnected', e => {
 // It plays a song step by step, a little ahead of time, and tells the game
 // when a kick or a snare lands so the blocks can light up on the beat.
 // =====================================================================
-PNL.ctx = () => (PNL.audio = PNL.audio || new (window.AudioContext || window.webkitAudioContext)());
 PNL.midi = m => 440 * Math.pow(2, (m - 69) / 12);
 PNL.Chip = class {
   constructor(song) {
     this.song = song; this.a = PNL.ctx(); this.bpm = song.bpm; this.level = 1;
-    this.out = this.a.createGain(); this.out.connect(this.a.destination);
+    this.out = this.a.createGain(); this.out.connect(PNL.out());
     this.setMuted(localStorage.getItem('pnl-music-off') === '1');
     this.step = 0; this.timer = null; this.onBeat = null;
     const n = this.a.sampleRate * .3, buf = this.a.createBuffer(1, n, this.a.sampleRate), d = buf.getChannelData(0);
@@ -318,6 +337,8 @@ PNL.Chip = class {
     }, 25);
   }
   stop() { clearInterval(this.timer); this.timer = null; }
+  // another song (a new level) : it starts on its first bar, at its own tempo ; the game may push the tempo after
+  setSong(song) { if (!song || song === this.song) return false; this.song = song; this.step = 0; this.bpm = song.bpm; return true; }
   tone(type, midi, t, dur, vol, echo = 0) {
     const o = this.a.createOscillator(), g = this.a.createGain();
     o.type = type; o.frequency.value = PNL.midi(midi);
@@ -362,7 +383,7 @@ PNL.Chip = class {
 PNL.songs = PNL.songs || {};
 // ---------- "Night Drive" : Ada's slow synthwave for Snake, so it calms instead of stresses (D minor, Dm7 Bbmaj7 Fmaj7 C, 84 BPM) ----------
 PNL.songs.drive = {
-  bpm: 84, bars: 8,
+  name: 'Night Drive', bpm: 84, bars: 8,
   roots: [38, 34, 41, 36],                                            // D2 Bb1 F2 C2
   chords: [[62, 65, 69, 72], [58, 62, 65, 69], [65, 69, 72, 76], [60, 64, 67, 72]],
   lead: [
@@ -389,7 +410,7 @@ PNL.songs.drive = {
 };
 
 PNL.songs.stack = {
-  bpm: 116, bars: 8,
+  name: 'Midnight Stack', bpm: 116, bars: 8,
   roots: [45, 41, 48, 43],                                  // A2 F2 C3 G2
   chords: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]],
   lead: [                                                    // [step, midi, length in steps]
@@ -416,13 +437,344 @@ PNL.songs.stack = {
 };
 
 // =====================================================================
+// One song per level (Mel, 10/12/2026 : « une par jeu c'est pas assez »).
+// Every game keeps its own kind of music, and its playlist turns with the levels.
+// A song gives : name, bpm, bars, chords (what the game sings along with), play().
+// =====================================================================
+PNL.playlists = {
+  snake: ['drive', 'softcircuit', 'slowglow', 'pixelrain'],          // calm synthwave, never in a hurry
+  blocks: ['stack', 'brick', 'cascade', 'lastline'],                 // minor keys that run, a folk dance in chiptune
+  arkaneon: ['arkaneon', 'heartline', 'coinop', 'steel'],            // four on the floor, one mood per level
+  swarm: ['swarm', 'loworbit', 'mothership', 'laststand'],           // marches : the swarm steps on every quarter note
+};
+PNL.track = (game, i) => { const l = PNL.playlists[game]; return PNL.songs[l[((Math.floor(i) % l.length) + l.length) % l.length]]; };
+PNL.leadOf = (song, c, s, fn) => { for (const [st, m, len] of song.lead[c]) if (st === s) fn(m, len); };
+PNL.chordNow = function (chip) { return this.chords[Math.floor(chip.step / 16) % this.chords.length]; };
+
+// ---------- Snake 2 : "Soft Circuit" (F major, Fmaj7 Am7 Dm7 Bbmaj7, 80 BPM). Warm, a long bass, a rim instead of a snare ----------
+PNL.songs.softcircuit = {
+  name: 'Soft Circuit', bpm: 80, bars: 8,
+  roots: [41, 45, 38, 34],
+  chords: [[65, 69, 72, 76], [64, 67, 69, 72], [62, 65, 69, 72], [58, 62, 65, 69]],
+  lead: [
+    [[0, 72, 4], [4, 76, 4], [8, 81, 8]],
+    [[0, 79, 6], [6, 76, 2], [8, 72, 8]],
+    [[0, 77, 4], [4, 74, 4], [8, 72, 4], [12, 69, 4]],
+    [[0, 70, 6], [6, 74, 2], [8, 77, 8]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur;
+    if (s === 0) chip.pad(this.chords[c], t, sd * 16);
+    if (s === 0) chip.tone('triangle', this.roots[c] + 12, t, sd * 7, .21);
+    if (s === 8) chip.tone('triangle', this.roots[c] + 12, t, sd * 5, .18);
+    if (s === 14) chip.tone('triangle', this.roots[c] + 19, t, sd * 2, .13);
+    if (s === 0 || s === 10) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.hit(t, 2600, .07, .08); chip.beat(t, 'snare'); }
+    if (s % 2 === 0) chip.hat(t);
+    if (bar >= 4) PNL.leadOf(this, c, s, (m, len) => chip.tone('triangle', m, t, len * sd * .95, .07, .5));
+    // a slow arpeggio going up, one note per beat
+    if (s % 4 === 2) chip.tone('sine', this.chords[c][(s >> 2) % 4] + 12, t, sd * 3, .03, .6);
+  },
+};
+
+// ---------- Snake 3 : "Slow Glow" (A minor, Am7 Fmaj7 Cmaj7 G6, 76 BPM). A lullaby : bells, half the drums ----------
+PNL.songs.slowglow = {
+  name: 'Slow Glow', bpm: 76, bars: 8,
+  roots: [33, 29, 36, 31],
+  chords: [[57, 60, 64, 67], [53, 57, 60, 64], [60, 64, 67, 71], [55, 59, 62, 64]],
+  lead: [
+    [[0, 76, 4], [4, 72, 4], [8, 69, 8]],
+    [[0, 77, 4], [4, 72, 4], [8, 69, 8]],
+    [[0, 79, 4], [4, 76, 4], [8, 71, 8]],
+    [[0, 74, 4], [4, 71, 4], [8, 67, 4], [12, 71, 4]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur;
+    if (s === 0) chip.pad(this.chords[c], t, sd * 16, .04);
+    if (s === 0 || s === 8) chip.tone('triangle', this.roots[c] + 12, t, sd * 7, .26);
+    if (s === 0) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 8) { chip.hit(t, 1600, .1, .35); chip.beat(t, 'snare'); }
+    if (s % 4 === 2) chip.hat(t);
+    // the bells : they sing from the first bar, an octave higher the second time round
+    PNL.leadOf(this, c, s, (m, len) => chip.tone('sine', m + (bar >= 4 ? 12 : 0), t, len * sd * .9, bar >= 4 ? .05 : .08, .6));
+    if (bar >= 4 && s % 4 === 0) chip.tone('triangle', this.chords[c][(s >> 2) % 4], t, sd * 3.5, .05, .4);
+  },
+};
+
+// ---------- Snake 4 : "Pixel Rain" (E minor, Em7 Cmaj7 G D, 88 BPM). The rain is an arpeggio that falls, drop by drop ----------
+PNL.songs.pixelrain = {
+  name: 'Pixel Rain', bpm: 88, bars: 8,
+  roots: [28, 24, 31, 26],
+  chords: [[62, 64, 67, 71], [60, 64, 67, 71], [59, 62, 67, 71], [57, 62, 66, 69]],
+  lead: [
+    [[0, 79, 8], [8, 76, 8]],
+    [[0, 79, 6], [6, 76, 2], [8, 72, 8]],
+    [[0, 74, 8], [8, 79, 8]],
+    [[0, 78, 4], [4, 74, 4], [8, 69, 8]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur;
+    if (s === 0) chip.pad(this.chords[c], t, sd * 16, .03);
+    if (s === 0 || s === 6 || s === 10) chip.tone('triangle', this.roots[c] + 12, t, sd * (s ? 3 : 5), .26);
+    if (s === 0 || s === 8) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.hit(t, 1800, .1, .25); chip.beat(t, 'snare'); }
+    if (s % 2 === 1) chip.hit(t, 8000, .025, .03);
+    // the rain : from the top of the chord down, every step, drowned in the echo
+    chip.tone('sine', this.chords[c][3 - (s % 4)] + 12, t, sd * 1.4, .024, .55);
+    if (bar >= 4) PNL.leadOf(this, c, s, (m, len) => chip.tone('triangle', m, t, len * sd * .95, .065, .5));
+  },
+};
+
+// ---------- Blocks 2 : "Brick by Brick" (E minor, Em Am D B, 112 BPM). An oom-pah dance : bass, then the chord answers ----------
+PNL.songs.brick = {
+  name: 'Brick by Brick', bpm: 112, bars: 8,
+  roots: [40, 45, 38, 47],
+  chords: [[64, 67, 71], [60, 64, 69], [62, 66, 69], [59, 63, 66]],
+  lead: [
+    [[0, 71, 2], [2, 76, 2], [4, 79, 4], [8, 78, 2], [10, 76, 2], [12, 78, 2], [14, 74, 2]],
+    [[0, 72, 2], [2, 76, 2], [4, 81, 4], [8, 79, 2], [10, 76, 2], [12, 72, 4]],
+    [[0, 74, 2], [2, 78, 2], [4, 81, 3], [7, 78, 1], [8, 74, 2], [10, 78, 2], [12, 81, 4]],
+    [[0, 75, 2], [2, 78, 2], [4, 83, 4], [8, 81, 2], [10, 78, 2], [12, 75, 2], [14, 71, 2]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur, second = bar >= 4;
+    // oom : the root, then its fifth ; pah : the chord, short, on every "and"
+    if (s % 4 === 0) chip.tone('triangle', this.roots[c] + (s % 8 ? 7 : 0), t, sd * 1.8, .32);
+    if (s % 4 === 2) for (const m of this.chords[c]) chip.tone('square', m, t, sd * .9, .016);
+    if (s === 0 || s === 8) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    if (s % 4 === 2) chip.hat(t);
+    if (chip.level >= 3 && s % 2 === 1) chip.hit(t, 9000, .02, .02);
+    // the tune, then the same tune with a friend a sixth below
+    PNL.leadOf(this, c, s, (m, len) => { chip.tone('square', m, t, len * sd * .9, .06); if (second) chip.tone('square', m - 9, t, len * sd * .9, .028); });
+  },
+};
+
+// ---------- Blocks 3 : "Glass Cascade" (D minor, Dm C Bb A, 120 BPM). The melody runs down the stairs, the bass walks ----------
+PNL.songs.cascade = {
+  name: 'Glass Cascade', bpm: 120, bars: 8,
+  roots: [38, 36, 34, 33],
+  chords: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [57, 61, 64]],
+  lead: [
+    [[0, 81, 2], [2, 77, 2], [4, 74, 2], [6, 77, 2], [8, 81, 3], [11, 79, 1], [12, 77, 2], [14, 74, 2]],
+    [[0, 79, 2], [2, 76, 2], [4, 72, 2], [6, 76, 2], [8, 79, 3], [11, 77, 1], [12, 76, 2], [14, 72, 2]],
+    [[0, 77, 2], [2, 74, 2], [4, 70, 2], [6, 74, 2], [8, 77, 3], [11, 76, 1], [12, 74, 2], [14, 70, 2]],
+    [[0, 76, 2], [2, 73, 2], [4, 69, 2], [6, 73, 2], [8, 76, 2], [10, 79, 2], [12, 81, 4]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur, second = bar >= 4;
+    // a walking bass : root, fifth, octave, fifth
+    if (s % 2 === 0) chip.tone('triangle', this.roots[c] + 12 + [0, 7, 12, 7][(s >> 1) % 4], t, sd * 1.7, .3);
+    if (s === 0 || s === 6 || s === 8) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    if (s % 2 === 1) chip.hat(t);
+    PNL.leadOf(this, c, s, (m, len) => chip.tone('square', m, t, len * sd * .9, .058, second ? .3 : 0));
+    // glass : the chord in sixteenths, very light, high up
+    if (second || chip.level >= 3) chip.tone('triangle', this.chords[c][s % 3] + 24, t, sd * .7, .03);
+  },
+};
+
+// ---------- Blocks 4 : "Last Line" (G minor, Gm Eb Bb D, 124 BPM). Urgent : a bass that never lets go, a tune that hammers ----------
+PNL.songs.lastline = {
+  name: 'Last Line', bpm: 124, bars: 8,
+  roots: [43, 39, 46, 38],
+  chords: [[58, 62, 67], [58, 63, 67], [58, 62, 65], [57, 62, 66]],
+  lead: [
+    [[0, 79, 1], [2, 79, 1], [3, 82, 1], [4, 86, 2], [6, 84, 2], [8, 82, 2], [10, 79, 2], [12, 82, 2], [14, 81, 2]],
+    [[0, 79, 1], [2, 79, 1], [3, 82, 1], [4, 87, 2], [6, 86, 2], [8, 82, 2], [10, 79, 2], [12, 82, 2], [14, 84, 2]],
+    [[0, 77, 1], [2, 77, 1], [3, 82, 1], [4, 86, 2], [6, 82, 2], [8, 81, 2], [10, 77, 2], [12, 74, 4]],
+    [[0, 78, 1], [2, 78, 1], [3, 81, 1], [4, 86, 2], [6, 84, 2], [8, 81, 2], [10, 78, 2], [12, 81, 2], [14, 84, 2]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur, second = bar >= 4;
+    // the bass gallops : long, short, short
+    if (s % 4 !== 1) chip.tone('triangle', this.roots[c] + (s % 4 === 0 ? 0 : 12), t, sd * (s % 4 === 0 ? 1.8 : .9), s % 4 === 0 ? .32 : .22);
+    if (s % 4 === 0) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    chip.hit(t, 7500, s % 2 ? .03 : .05, .03);
+    PNL.leadOf(this, c, s, (m, len) => chip.tone('square', m - (second ? 0 : 12), t, len * sd * .85, .058));
+    if (second || chip.level >= 3) if (s % 2 === 0) chip.tone('square', this.chords[c][(s >> 1) % 3] + 12, t, sd * .7, .02);
+  },
+};
+
+// ---------- Arkaneon 2 : "Heartline" (C major, F G Em Am, 126 BPM). The bass answers the kick on the off-beat, a clap, a second voice ----------
+PNL.songs.heartline = {
+  name: 'Heartline', bpm: 126, bars: 8,
+  roots: [41, 43, 40, 45],
+  chords: [[65, 69, 72], [67, 71, 74], [64, 67, 71], [69, 72, 76]],
+  lead: [
+    [[0, 81, 3], [3, 79, 1], [4, 77, 2], [6, 84, 2], [8, 81, 4], [12, 77, 4]],
+    [[0, 83, 3], [3, 81, 1], [4, 79, 2], [6, 86, 2], [8, 83, 4], [12, 79, 4]],
+    [[0, 79, 2], [2, 76, 2], [4, 79, 2], [6, 83, 2], [8, 81, 2], [10, 79, 2], [12, 76, 4]],
+    [[0, 76, 2], [2, 81, 2], [4, 84, 4], [8, 83, 2], [10, 81, 2], [12, 81, 4]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur, second = bar >= 4;
+    if (s % 4 === 0) chip.tone('triangle', this.roots[c], t, sd * 1.6, .3);
+    if (s % 4 === 2) chip.tone('triangle', this.roots[c] + 12, t, sd * 1.6, .28);
+    if (s % 4 === 0) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.hit(t, 2600, .1, .09); chip.beat(t, 'snare'); }
+    if (s % 4 === 2) chip.hit(t, 6000, .07, .09); else if (s % 2 === 1) chip.hat(t);
+    PNL.leadOf(this, c, s, (m, len) => { chip.tone('square', m, t, len * sd * .95, .055); if (second) chip.tone('triangle', m - 12, t, len * sd * .95, .06); });
+    if (second || chip.level >= 3) if (s % 2 === 0) chip.tone('square', this.chords[c][(s >> 1) % 3] + 12, t, sd * .7, .018);
+  },
+};
+
+// ---------- Arkaneon 3 : "Coin-Op" (D minor, Dm Bb F C, 132 BPM). The arcade : a riff in sixteenths, a bass that gallops ----------
+PNL.songs.coinop = {
+  name: 'Coin-Op', bpm: 132, bars: 8,
+  roots: [38, 34, 41, 36],
+  chords: [[62, 65, 69], [58, 62, 65], [65, 69, 72], [60, 64, 67]],
+  lead: [
+    [[0, 74, 1], [1, 77, 1], [2, 81, 2], [4, 77, 1], [5, 74, 1], [6, 81, 2], [8, 82, 2], [10, 81, 2], [12, 77, 2], [14, 74, 2]],
+    [[0, 74, 1], [1, 77, 1], [2, 82, 2], [4, 77, 1], [5, 74, 1], [6, 82, 2], [8, 81, 2], [10, 77, 2], [12, 74, 2], [14, 70, 2]],
+    [[0, 72, 1], [1, 77, 1], [2, 81, 2], [4, 77, 1], [5, 72, 1], [6, 84, 2], [8, 81, 2], [10, 79, 2], [12, 77, 4]],
+    [[0, 72, 1], [1, 76, 1], [2, 79, 2], [4, 76, 1], [5, 72, 1], [6, 84, 2], [8, 82, 2], [10, 79, 2], [12, 76, 2], [14, 73, 2]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur, second = bar >= 4;
+    if (s % 4 !== 1) chip.tone('triangle', this.roots[c] + 12, t, sd * (s % 4 === 0 ? 1.7 : .85), s % 4 === 0 ? .3 : .2);
+    if (s % 4 === 0 || (s === 14 && bar % 2)) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    chip.hit(t, 8000, s % 4 === 2 ? .05 : .025, .03);
+    PNL.leadOf(this, c, s, (m, len) => chip.tone('square', m + (second ? 12 : 0), t, len * sd * .85, second ? .042 : .058));
+    // the second time round, the first voice stays underneath, softer
+    if (second) PNL.leadOf(this, c, s, (m, len) => chip.tone('triangle', m, t, len * sd * .85, .05));
+    if (chip.level >= 3 && s % 2 === 0) chip.tone('square', this.chords[c][(s >> 1) % 3] + 12, t, sd * .6, .016);
+  },
+};
+
+// ---------- Arkaneon 4 : "Steel Nights" (B minor, Bm G D A, 124 BPM). Darker : a bass in three-three-two, long notes, a ping of steel ----------
+PNL.songs.steel = {
+  name: 'Steel Nights', bpm: 124, bars: 8,
+  roots: [35, 31, 38, 33],
+  chords: [[59, 62, 66], [55, 59, 62], [62, 66, 69], [57, 61, 64]],
+  lead: [
+    [[0, 78, 4], [4, 74, 2], [6, 76, 2], [8, 78, 6], [14, 76, 2]],
+    [[0, 79, 4], [4, 74, 2], [6, 76, 2], [8, 79, 6], [14, 78, 2]],
+    [[0, 81, 4], [4, 78, 2], [6, 76, 2], [8, 74, 4], [12, 76, 2], [14, 78, 2]],
+    [[0, 76, 4], [4, 73, 2], [6, 76, 2], [8, 81, 4], [12, 79, 2], [14, 78, 2]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur, second = bar >= 4;
+    if (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14) chip.tone('triangle', this.roots[c] + 12 + (s === 6 || s === 14 ? 12 : 0), t, sd * 2.4, .3);
+    if (s % 4 === 0) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    if (s % 4 === 2) chip.hat(t);
+    if (s === 10) chip.hit(t, 9500, .06, .16);
+    PNL.leadOf(this, c, s, (m, len) => { chip.tone('sawtooth', m - 12, t, len * sd * .95, .034, .3); if (second) chip.tone('square', m, t, len * sd * .95, .03, .3); });
+    if (second || chip.level >= 3) chip.tone('square', this.chords[c][[0, 1, 2, 1][s % 4]] + 12, t, sd * .6, .016);
+  },
+};
+
+// ---------- Swarm 2 : "Low Orbit" (E minor, Em Em C B, 104 BPM). The march climbs instead of falling, and something whistles far away ----------
+PNL.songs.loworbit = {
+  name: 'Low Orbit', bpm: 104, bars: 8,
+  walks: [[40, 43, 45, 47], [40, 43, 45, 47], [36, 40, 43, 45], [35, 39, 42, 47]],
+  chords: [[64, 67, 71], [64, 67, 71], [60, 64, 67], [59, 63, 66]],
+  lead: [
+    [[0, 76, 6], [6, 79, 2], [8, 78, 8]],
+    [[0, 76, 6], [6, 83, 2], [8, 81, 8]],
+    [[0, 79, 6], [6, 76, 2], [8, 72, 8]],
+    [[0, 75, 4], [4, 78, 4], [8, 83, 8]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur;
+    if (s % 4 === 0) { const m = this.walks[c][s / 4]; chip.tone('square', m, t, sd * 2.2, .15); chip.tone('triangle', m + 12, t, sd * 2.2, .2); chip.beat(t, 'march'); }
+    if (s === 0 || s === 8) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    if (s === 14 || s === 15) chip.hit(t, 1400, .09, .06);              // a little drum roll before the bar turns
+    if (s % 2 === 1) chip.hat(t);
+    if (bar >= 4) PNL.leadOf(this, c, s, (m, len) => chip.tone('sine', m + 12, t, len * sd * .95, .05, .5));
+    if (bar >= 4 || chip.level >= 2) if (s % 4 === 2) chip.tone('square', this.chords[c][(s >> 2) % 3] + 12, t, sd * 1.2, .02, .4);
+  },
+};
+
+// ---------- Swarm 3 : "Mothership" (D minor, Dm Bb Gm A, 100 BPM). Heavy and slow : one snare per bar, a low drum, short calls ----------
+PNL.songs.mothership = {
+  name: 'Mothership', bpm: 100, bars: 8,
+  walks: [[38, 38, 41, 40], [34, 34, 38, 41], [31, 31, 34, 38], [33, 33, 37, 40]],
+  chords: [[62, 65, 69], [58, 62, 65], [55, 58, 62], [57, 61, 64]],
+  lead: [
+    [[0, 74, 2], [2, 74, 2], [4, 77, 4], [12, 76, 2], [14, 74, 2]],
+    [[0, 74, 2], [2, 74, 2], [4, 82, 4], [12, 81, 2], [14, 77, 2]],
+    [[0, 74, 2], [2, 74, 2], [4, 79, 4], [12, 77, 2], [14, 74, 2]],
+    [[0, 73, 4], [4, 76, 4], [8, 81, 8]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur;
+    if (s % 4 === 0) { const m = this.walks[c][s / 4]; chip.tone('square', m, t, sd * 3, .12); chip.tone('triangle', m + 12, t, sd * 3, .17); chip.beat(t, 'march'); }
+    if (s === 0 || s === 8 || s === 10) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    if (s === 6) chip.hit(t, 300, .16, .2);
+    if (s % 4 === 2) chip.hat(t);
+    if (bar >= 4) PNL.leadOf(this, c, s, (m, len) => chip.tone('square', m, t, len * sd * .85, .05, .3));
+    // a siren under everything, two notes that never agree
+    if (bar >= 4 || chip.level >= 2) if (s === 0 || s === 8) chip.tone('sawtooth', this.chords[c][s ? 1 : 0], t, sd * 7, .014, .3);
+  },
+};
+
+// ---------- Swarm 4 : "Last Stand" (F minor, Fm Db Eb C, 112 BPM). The march becomes a bugle call, and the tune stands up ----------
+PNL.songs.laststand = {
+  name: 'Last Stand', bpm: 112, bars: 8,
+  walks: [[41, 48, 44, 48], [37, 44, 41, 44], [39, 46, 43, 46], [36, 43, 40, 43]],
+  chords: [[65, 68, 72], [61, 65, 68], [63, 67, 70], [60, 64, 67]],
+  lead: [
+    [[0, 77, 3], [3, 77, 1], [4, 80, 4], [8, 84, 6], [14, 82, 2]],
+    [[0, 80, 3], [3, 80, 1], [4, 85, 4], [8, 84, 4], [12, 80, 4]],
+    [[0, 79, 3], [3, 79, 1], [4, 82, 4], [8, 87, 6], [14, 84, 2]],
+    [[0, 84, 4], [4, 79, 4], [8, 76, 4], [12, 79, 4]],
+  ],
+  chordNow: PNL.chordNow,
+  play(chip, step, t) {
+    const bar = Math.floor(step / 16), s = step % 16, c = bar % 4, sd = chip.stepDur;
+    if (s % 4 === 0) { const m = this.walks[c][s / 4]; chip.tone('square', m, t, sd * 2.2, .15); chip.tone('triangle', m + 12, t, sd * 2.2, .2); chip.beat(t, 'march'); }
+    if (s === 0 || s === 8) { chip.kick(t); chip.beat(t, 'kick'); }
+    if (s === 4 || s === 12) { chip.snare(t); chip.beat(t, 'snare'); }
+    if (s === 10 || s === 11) chip.hit(t, 1400, .08, .05);              // the drummer's roll
+    if (s % 2 === 1) chip.hat(t);
+    PNL.leadOf(this, c, s, (m, len) => chip.tone('square', m - (bar >= 4 ? 0 : 12), t, len * sd * .9, .05, .25));
+    if (bar >= 4 || chip.level >= 2) if (s % 2 === 0) chip.tone('square', this.chords[c][(s >> 1) % 3] + 12, t, sd * .6, .018);
+  },
+};
+
+// =====================================================================
 // Shared look for our games : sharp canvases, neon tiles with relief,
 // and a Tripo picture behind, slowly alive and breathing with the beat.
 // =====================================================================
 PNL.hidpi = (cv, W, H) => {
-  const r = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = W * r; cv.height = H * r;
-  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.imageSmoothingEnabled = true;
+  const g = cv.getContext('2d'), dpr = () => window.devicePixelRatio || 1;
+  // The canvas keeps as many real pixels as the screen shows (Mel : sharp, never blurry),
+  // up to a whole 4K screen of them in the big screen.
+  const KEEP = ['font', 'textAlign', 'textBaseline', 'lineWidth', 'lineCap', 'lineJoin', 'fillStyle', 'strokeStyle', 'globalAlpha', 'globalCompositeOperation', 'shadowBlur', 'shadowColor'];
+  let r = 0;
+  const fit = () => {
+    const shown = cv.clientHeight ? cv.clientHeight / H : 1;
+    const most = Math.min(PNL.scaleCap || 8, Math.sqrt(8.3e6 / (W * H)));
+    const want = Math.min(most, Math.max(Math.min(2, dpr()), Math.ceil(dpr() * shown * 4) / 4));
+    if (want === r) return;
+    let old = null, state = null;
+    if (r && cv.width) {                         // keep the picture and the brush while the canvas changes size
+      old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
+      state = KEEP.map(k => g[k]);
+    }
+    r = want; cv.width = Math.round(W * r); cv.height = Math.round(H * r);
+    if (old) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(old, 0, 0, cv.width, cv.height); KEEP.forEach((k, i) => { g[k] = state[i]; }); }
+    g.setTransform(r, 0, 0, r, 0, 0); g.imageSmoothingEnabled = true;
+  };
+  fit();
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(cv);
   return g;
 };
 PNL.shade = (hex, amt) => { // amt > 0 lighter, < 0 darker
@@ -433,6 +785,44 @@ PNL.shade = (hex, amt) => { // amt > 0 lighter, < 0 darker
 // a real neon tube : dark glass inside, a burning outline, a white-hot core, light that spills out.
 // (Mel, 05/12 : our first blocks were "Pastel Fade", candy instead of neon. Octahedron showed the way.)
 PNL.rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+// ---------- Halos : the glow of a neon tube, painted once and kept ----------
+// A live shadow on every tile, every frame, was the lag (measured 10/12/2026 on Mel's 4080 : 95 fps with hitches, 165 without).
+// So each glow is painted one time into a small picture (only the glow : the shape itself is drawn far outside),
+// and stamped after that. The strength moves smoothly : two neighbour pictures are mixed.
+PNL.halos = new Map();
+PNL.near = hex => { // the nearest of a few thousand colours : a glow doesn't need more, and the pictures get shared
+  const n = parseInt(hex.slice(1), 16), q = s => Math.min(255, Math.round(((n >> s) & 255) / 24) * 24);
+  return `rgb(${q(16)},${q(8)},${q(0)})`;
+};
+PNL.haloPic = (key, w, h, color, B, paint, S) => {
+  const k = `${key}|${w}|${h}|${color}|${B}`;
+  let s = PNL.halos.get(k);
+  if (s) return s;
+  if (PNL.halos.size >= 700) PNL.halos.clear();
+  const pad = Math.ceil(B * 1.5) + 2, OFF = 8192;
+  s = document.createElement('canvas'); s.width = Math.ceil((w + pad * 2) * S); s.height = Math.ceil((h + pad * 2) * S); s.pad = pad;
+  const c = s.getContext('2d');
+  c.setTransform(S, 0, 0, S, pad * S - OFF, pad * S);
+  c.shadowColor = color; c.shadowBlur = B * S; c.shadowOffsetX = OFF; c.fillStyle = c.strokeStyle = '#fff';
+  paint(c, w, h);
+  PNL.halos.set(k, s);
+  return s;
+};
+// paint(c, w, h) draws the shape with its corner at 0,0 ; S is the detail of the picture (a glow has no sharp edge to lose)
+PNL.halo = (g, key, x, y, w, h, color, blur, paint, S = 1.5) => {
+  const STEP = 6, qw = Math.max(2, Math.round(w / 2) * 2), qh = Math.max(2, Math.round(h / 2) * 2);
+  const lo = Math.max(STEP, Math.floor(blur / STEP) * STEP), f = Math.min(1, Math.max(0, (blur - lo) / STEP)), a = g.globalAlpha;
+  for (const [B, part] of [[lo, 1 - f], [lo + STEP, f]]) {
+    if (part < .02) continue;
+    const s = PNL.haloPic(key, qw, qh, color, B, paint, S);
+    g.globalAlpha = a * part; g.drawImage(s, x - s.pad, y - s.pad, w + s.pad * 2, h + s.pad * 2);
+  }
+  g.globalAlpha = a;
+};
+PNL.tubePaint = (c, w, h) => { c.lineWidth = 2.6; c.strokeRect(1.6, 1.6, w - 3.2, h - 3.2); };
+PNL.boxPaint = (c, w, h) => c.fillRect(0, 0, w, h);
+PNL.framePaint = (c, w, h) => { c.lineWidth = 2; c.strokeRect(0, 0, w, h); };
+
 PNL.tile = (g, x, y, w, h, color, glow = 8, beat = 0) => {
   g.save();
   // the glass : nearly black, tinted, a bit lit from its edges
@@ -440,13 +830,12 @@ PNL.tile = (g, x, y, w, h, color, glow = 8, beat = 0) => {
   const ig = g.createLinearGradient(x, y, x, y + h);
   ig.addColorStop(0, PNL.rgba(color, .38)); ig.addColorStop(.5, PNL.rgba(color, .04)); ig.addColorStop(1, PNL.rgba(color, .28));
   g.fillStyle = ig; g.fillRect(x + 2, y + 2, w - 4, h - 4);
-  // the tube, added on top like light
+  // the tube, added on top like light : its glow from the kept picture, then the tube itself, sharp
   g.globalCompositeOperation = 'lighter';
-  g.shadowColor = color; g.shadowBlur = 8 + glow * 1.3;
+  PNL.halo(g, 'tube', x, y, w, h, PNL.near(color), 8 + glow * 1.3, PNL.tubePaint);
   g.strokeStyle = color; g.lineWidth = 2.6; g.strokeRect(x + 1.6, y + 1.6, w - 3.2, h - 3.2);
-  g.shadowBlur = 3;
   g.strokeStyle = PNL.shade(color, .6 + .35 * beat); g.lineWidth = 1; g.strokeRect(x + 1.6, y + 1.6, w - 3.2, h - 3.2);
-  if (beat > .05) { g.shadowBlur = 0; g.fillStyle = PNL.rgba(color, .25 * beat); g.fillRect(x, y, w, h); }
+  if (beat > .05) { g.fillStyle = PNL.rgba(color, .25 * beat); g.fillRect(x, y, w, h); }
   g.restore();
 };
 // a looping gradient : give it a position between 0 and 1, it gives back a color
@@ -477,6 +866,9 @@ PNL.arkMoods = [
 PNL.bg = src => { const img = new Image(); img.src = src; return img; };
 PNL.drawBg = (g, img, W, H, t, beat, dim = .55) => {
   g.fillStyle = '#0B0820'; g.fillRect(0, 0, W, H);
+  // Our Tripo pictures are 4K : when the canvas grows past the light one, the big one comes (once), and takes its place
+  if (!img.big && img.naturalHeight && g.canvas && g.canvas.height > img.naturalHeight) { img.big = new Image(); img.big.src = img.src.replace('-bg.jpg', '-bg-4k.jpg'); }
+  if (img.big && img.big.complete && img.big.naturalWidth) img = img.big;
   if (img.complete && img.naturalWidth) {
     const z = 1.08 + .03 * Math.sin(t / 7000), s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * z;
     const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
@@ -497,17 +889,32 @@ PNL.blocks = body => {
       <p class="howto-title">How to play</p>
       <ol>
         <li>Pieces fall. Fill a whole row and it clears. Don't let the pile reach the top.</li>
-        <li><b>← →</b> move, <b>↓</b> drop faster, <b>Space</b> drop at once, <b>↑</b>, <b>X</b> or <b>E</b> turn right, <b>Z</b>, <b>W</b>, <b>A</b> or <b>Ctrl</b> turn left, <b>C</b> or <b>Shift</b> keep a piece aside, <b>P</b> pause, <b>M</b> music.</li>
+        <li class="keys-line"></li>
         <li>A piece that touches down still slides for half a second : tuck it under an edge, spin it into a hole.</li>
-        <li>With a controller : d-pad or stick to move, <b>↑</b> drop at once, <b>A</b> turn right, <b>B</b> turn left, <b>LB</b> or <b>RB</b> keep aside, <b>Start</b> pause.</li>
+        <li>With a controller : d-pad or stick to move, <b>↑</b> drop at once (the stick too, pushed straight up), <b>A</b> turn right, <b>B</b> turn left, <b>LB</b> or <b>RB</b> keep aside, <b>Start</b> pause.</li>
         <li>The music is mine. Every row you clear plays a note in it. ❤️</li>
       </ol>
+      <p class="keys-pick">Keyboard : <button type="button" class="chip" data-keys="two">Two hands</button> <button type="button" class="chip" data-keys="arrows">Arrows only</button></p>
       <label class="hard"><input type="checkbox" class="music"${localStorage.getItem('pnl-music-off') === '1' ? '' : ' checked'}> Music</label>
       <button class="button start" type="button">Start</button>
       <p class="pad-hint">or press Start or A on your controller</p>
       ${PNL.hs.slot('blocks')}
     </div>`;
   PNL.hs.fill(body, 'blocks');
+  // the keyboard : two hands (Mel's way) or the arrows alone, kept on this computer.
+  // The letters shown are the ones printed on this very keyboard, when the browser can tell.
+  let two = localStorage.getItem('pnl-blocks-keys') !== 'arrows';
+  const cap = { KeyA: 'A', KeyD: 'D', KeyS: 'S', KeyW: 'W', KeyQ: 'Q', KeyE: 'E' };
+  const showKeys = () => {
+    const line = body.querySelector('.keys-line'); if (!line) return;
+    line.innerHTML = two
+      ? `Left hand : <b>${cap.KeyA}</b> <b>${cap.KeyD}</b> move, <b>${cap.KeyS}</b> drop faster, <b>${cap.KeyW}</b> turn right, <b>${cap.KeyQ}</b> turn left, <b>${cap.KeyE}</b> or <b>Shift</b> keep a piece aside. Right hand : <b>←</b> <b>→</b> turn left and right, <b>↑</b> keep aside, <b>↓</b> or <b>Space</b> drop at once. <b>P</b> pause, <b>M</b> music.`
+      : `<b>← →</b> move, <b>↓</b> drop faster, <b>Space</b> drop at once, <b>↑</b>, <b>X</b> or <b>E</b> turn right, <b>Z</b>, <b>W</b>, <b>A</b> or <b>Ctrl</b> turn left, <b>C</b> or <b>Shift</b> keep a piece aside, <b>P</b> pause, <b>M</b> music.`;
+    body.querySelectorAll('.keys-pick .chip').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.keys === 'two') === two)));
+  };
+  body.querySelectorAll('.keys-pick .chip').forEach(b => b.onclick = () => { two = b.dataset.keys === 'two'; localStorage.setItem('pnl-blocks-keys', two ? 'two' : 'arrows'); showKeys(); });
+  showKeys();
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { for (const k of Object.keys(cap)) if (m.get(k)) cap[k] = m.get(k).toUpperCase(); showKeys(); }).catch(() => { });
   let stop = () => {};
   const stopWait = PNL.padStart(body);
   body.querySelector('.start').onclick = () => { stopWait(); stop = game(body.querySelector('.music').checked); };
@@ -527,7 +934,10 @@ PNL.blocks = body => {
       T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
       J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]], L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
     };
-    const COLOR = { I: '#00F0FF', O: '#FFE600', T: '#B026FF', S: '#2E6BFF', Z: '#FF1FD1', J: '#6A5CFF', L: '#FF2E6E' };
+    // The colours are Arkaneon's (Mel, 10/12/2026 : « plus stylée ») : one mood per level, flowing across the well
+    // in a diagonal. A block takes the colour of the place where it is, so the pile is a wall of light that moves.
+    // (Before : one fixed colour per piece, I cyan, O yellow, T violet, S blue, Z pink, J indigo, L red.)
+    const hue = (x, y) => PNL.gradAt(PNL.arkMoods[(level - 1) % PNL.arkMoods.length].stops, x / COLS * .55 + y / ROWS * .45 - clock / 7000);
     // SRS wall kicks, written with y going down like our board
     const K = (...p) => p.map(([x, y]) => [x, -y]);
     const KICKS = {
@@ -543,10 +953,10 @@ PNL.blocks = body => {
       '3>0': K([0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]), '0>3': K([0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]),
     };
     const bg = PNL.bg('assets/img/games/blocks-bg.jpg');
-    const chip = new PNL.Chip(PNL.songs.stack);
+    const chip = new PNL.Chip(PNL.track('blocks', 0));   // one song per level, four in turn
     chip.setMuted(!withMusic);
     const muteHint = body.querySelector('.mute-hint');
-    const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : 'Music on (M)'; };
+    const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : '♪ ' + chip.song.name + ' (M)'; };
     showMute();
 
     let board, bag, queue, cur, hold, canHold, score, lines, level, best = +localStorage.getItem('pnl-blocks-best') || 0;
@@ -577,7 +987,7 @@ PNL.blocks = body => {
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
       bag = null; queue = [take(), take(), take()]; hold = null; canHold = true;
       score = 0; lines = 0; level = 1; over = false; paused = false; combo = -1; b2b = false; banner = null;
-      chip.level = 1; chip.bpm = PNL.songs.stack.bpm;
+      chip.level = 1; chip.setSong(PNL.track('blocks', 0)); chip.bpm = chip.song.bpm; showMute();
       nextPiece(); chip.start();
       PNL.hs.hide(body); PNL.hs.load('blocks');
     };
@@ -611,7 +1021,7 @@ PNL.blocks = body => {
       const full = board.map((r, i) => r.every(Boolean) ? i : -1).filter(i => i >= 0);
       if (full.length) {
         flashRows = full;
-        const ch = PNL.songs.stack.chordNow(chip);
+        const ch = chip.song.chordNow(chip);
         const notes = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24].slice(0, full.length + 1);
         if (full.length === 4) { notes.push(ch[1] + 24, ch[2] + 24); bigFlash = 1; }
         chip.arp(notes);
@@ -632,7 +1042,7 @@ PNL.blocks = body => {
         banner = { text: (tetris ? (b2b ? 'B2B TETRIS' : 'TETRIS') : ['', 'SINGLE', 'DOUBLE', 'TRIPLE'][full.length]) + (combo > 0 ? '  COMBO x' + combo : ''), pts, t: 1400 };
         b2b = tetris;
         const lv = 1 + Math.floor(lines / 10);
-        if (lv !== level) { level = lv; chip.level = lv; chip.bpm = Math.min(172, PNL.songs.stack.bpm + (lv - 1) * 6); }
+        if (lv !== level) { level = lv; chip.level = lv; chip.setSong(PNL.track('blocks', lv - 1)); chip.bpm = Math.min(172, chip.song.bpm + (lv - 1) * 6); showMute(); }
       } else { combo = -1; chip.tone('triangle', 40, chip.a.currentTime, .08, .25); nextPiece(); }
     };
     const gameOver = () => {
@@ -658,18 +1068,28 @@ PNL.blocks = body => {
     const release = k => { if (k in held) held[k] = 0; if (k === lastDir) lastDir = held.left ? 'left' : held.right ? 'right' : null; };
     const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'cw', x: 'cw', X: 'cw', e: 'cw', E: 'cw',
       z: 'ccw', Z: 'ccw', w: 'ccw', W: 'ccw', a: 'ccw', A: 'ccw', Control: 'ccw', ' ': 'hard', c: 'hold', C: 'hold', Shift: 'hold', p: 'start', P: 'start', Enter: 'enter' };
+    // Mel's two hands (10/12/2026) : the left hand moves, the right hand turns, keeps and drops.
+    // Read by the place of the key, not its letter : ZQSD on her keyboard is WASD on another one.
+    // The left hand alone can play too : the two keys above (A and E for her) turn left and keep aside.
+    const TWO = { KeyA: 'left', KeyD: 'right', KeyS: 'down', KeyW: 'cw', KeyQ: 'ccw', KeyE: 'hold',
+      ArrowLeft: 'ccw', ArrowRight: 'cw', ArrowUp: 'hold', ArrowDown: 'hard', Space: 'hard',
+      ShiftLeft: 'hold', ShiftRight: 'hold', KeyC: 'hold', KeyP: 'start', Enter: 'enter', NumpadEnter: 'enter' };
+    // a key event without a place (a script pressing keys) is read the old way, by its letter
+    const keyOf = e => (two && e.code ? TWO[e.code] : KEYS[e.key]);
     const onDown = e => {
       if (e.key === 'm' || e.key === 'M') { chip.setMuted(!chip.muted); showMute(); return; }
-      const k = KEYS[e.key]; if (!k) return;
+      const k = keyOf(e); if (!k) return;
       e.preventDefault(); if (e.repeat) return;   // we do our own repeat
       press(k);
     };
-    const onUp = e => { const k = KEYS[e.key]; if (k) release(k); };
+    const onUp = e => { const k = keyOf(e); if (k) release(k); };
     addEventListener('keydown', onDown); addEventListener('keyup', onUp);
     const pollPad = () => {
       const now = {}, st = PNL.pad.state({ stickUp: false });
       const NAME = { up: 'hard', down: 'down', left: 'left', right: 'right', a: 'cw', y: 'cw', b: 'ccw', x: 'ccw', lb: 'hold', rb: 'hold', start: 'start' };
       for (const k of Object.keys(st)) if (NAME[k]) now[NAME[k]] = 1;
+      // the stick drops the piece at once too, but only pushed straight up and all the way : never by accident on the way to a side
+      for (const p of PNL.pad.pads()) { const [x = 0, y = 0] = p.axes; if (y < -.85 && Math.abs(x) < .35) now.hard = 1; }
       if (!padPrev) { padPrev = now; return; }
       for (const k of new Set([...Object.keys(now), ...Object.keys(padPrev)])) {
         if (now[k] && !padPrev[k]) press(k); else if (!now[k] && padPrev[k]) release(k);
@@ -686,33 +1106,38 @@ PNL.blocks = body => {
     const mini = (k, x, y, s) => {
       const m = SHAPES[k], w = m[0].length, rows = m.filter(r => r.some(Boolean));
       const top = m.findIndex(r => r.some(Boolean)), ox = x + (4 - w) * s / 2;
-      rows.forEach((r, yy) => r.forEach((v, xx) => { if (v) PNL.tile(g, ox + xx * s, y + yy * s, s - 1, s - 1, COLOR[k], 6 + 8 * pulse, pulse * .6); }));
+      // the pieces waiting on the side follow the same light, as if the well went on over there
+      rows.forEach((r, yy) => r.forEach((v, xx) => { if (v) PNL.tile(g, ox + xx * s, y + yy * s, s - 1, s - 1, hue(COLS + 1 + xx * s / C, (y + yy * s - OY) / C), 6 + 8 * pulse, pulse * .6); }));
       return top;
     };
     const text = (t, x, y, size = 12, color = '#F2EDFF', align = 'left') => {
       g.font = `700 ${size}px Silkscreen, monospace`; g.textAlign = align; g.textBaseline = 'top'; g.fillStyle = color; g.fillText(t, x, y);
     };
     const draw = () => {
-      PNL.drawBg(g, bg, W, H, clock, pulse, .66);
-      // the well : darker glass so the pieces read, its border breathing with the beat
-      g.fillStyle = 'rgba(3,2,10,.78)'; g.fillRect(OX, OY, COLS * C, ROWS * C);
+      PNL.drawBg(g, bg, W, H, clock, pulse, .5);
+      // the well : smoked glass, dark enough for the pieces to read, clear enough for the city to show (Mel, 10/12/2026), its border breathing with the beat
+      g.fillStyle = 'rgba(3,2,10,.5)'; g.fillRect(OX, OY, COLS * C, ROWS * C);
       g.strokeStyle = 'rgba(181,140,255,.07)'; g.lineWidth = 1;
       for (let x = 1; x < COLS; x++) { g.beginPath(); g.moveTo(OX + x * C + .5, OY); g.lineTo(OX + x * C + .5, OY + ROWS * C); g.stroke(); }
       for (let y = 1; y < ROWS; y++) { g.beginPath(); g.moveTo(OX, OY + y * C + .5); g.lineTo(OX + COLS * C, OY + y * C + .5); g.stroke(); }
-      g.save(); g.shadowColor = pulseColor; g.shadowBlur = 8 + 22 * pulse; g.strokeStyle = pulseColor; g.lineWidth = 2;
-      g.globalAlpha = .5 + .5 * pulse; g.strokeRect(OX - 2, OY - 2, COLS * C + 4, ROWS * C + 4); g.restore();
+      g.save(); g.strokeStyle = pulseColor; g.lineWidth = 2; g.globalAlpha = .5 + .5 * pulse;
+      PNL.halo(g, 'frame', OX - 2, OY - 2, COLS * C + 4, ROWS * C + 4, pulseColor, 8 + 22 * pulse, PNL.framePaint, .75);
+      g.strokeRect(OX - 2, OY - 2, COLS * C + 4, ROWS * C + 4); g.restore();
       const glow = 4 + 14 * pulse;
-      board.forEach((r, y) => r.forEach((k, x) => { if (k) cell(x, y, flashRows.includes(y) ? '#ffffff' : COLOR[k], glow + bigFlash * 20, pulse * .5 + bigFlash * .6); }));
+      board.forEach((r, y) => r.forEach((k, x) => { if (k) cell(x, y, flashRows.includes(y) ? '#ffffff' : hue(x, y), glow + bigFlash * 20, pulse * .5 + bigFlash * .6); }));
       if (!over && cur && !flashRows.length) {
         let gy = 0; while (!hits(cur, 0, gy + 1)) gy++;
         cur.m.forEach((r, y) => r.forEach((v, x) => {
           if (!v || cur.y + gy + y < 0) return;
-          g.save(); g.strokeStyle = COLOR[cur.k]; g.globalAlpha = .45; g.lineWidth = 1.5; g.shadowColor = COLOR[cur.k]; g.shadowBlur = 6;
-          g.strokeRect(OX + (cur.x + x) * C + 2.5, OY + (cur.y + gy + y) * C + 2.5, C - 5, C - 5); g.restore();
+          const gc = hue(cur.x + x, cur.y + gy + y);
+          g.save(); g.strokeStyle = gc; g.globalAlpha = .45; g.lineWidth = 1.5;
+          const hx = OX + (cur.x + x) * C + 2.5, hy = OY + (cur.y + gy + y) * C + 2.5;
+          PNL.halo(g, 'ghost', hx, hy, C - 5, C - 5, PNL.near(gc), 6, (c, w, h) => { c.lineWidth = 1.5; c.strokeRect(0, 0, w, h); });
+          g.strokeRect(hx, hy, C - 5, C - 5); g.restore();
         }));
         // a piece about to lock blinks a little
         const lockGlow = grounded() ? .35 + .35 * Math.sin(clock / 40) : 0;
-        cur.m.forEach((r, y) => r.forEach((v, x) => { if (v && cur.y + y >= 0) cell(cur.x + x, cur.y + y, COLOR[cur.k], 10 + 12 * pulse, Math.max(pulse * .6, lockGlow)); }));
+        cur.m.forEach((r, y) => r.forEach((v, x) => { if (v && cur.y + y >= 0) cell(cur.x + x, cur.y + y, hue(cur.x + x, cur.y + y), 12 + 12 * pulse, Math.max(.25, pulse * .6, lockGlow)); }));
       }
       // side panel : hold, next three, the numbers
       const sx = OX + COLS * C + 18;
@@ -749,6 +1174,7 @@ PNL.blocks = body => {
         // gravity and the lock delay
         if (grounded()) {
           lockT += dt; gravAcc = 0;
+          // free to slide for half a second, even held down : that is how a piece is turned into a hole (Mel, 10/12/2026)
           if (lockT >= LOCK || (resets >= MAXRESET && lockT >= 60)) lock();
         } else {
           lockT = 0; gravAcc += dt;
@@ -760,13 +1186,14 @@ PNL.blocks = body => {
     };
     reset(); raf = requestAnimationFrame(loop);
     PNL._blocks = () => ({ k: cur.k, x: cur.x, y: cur.y, r: cur.r, hold, queue: [...queue], lines, score, over });
+    PNL._blocksView = () => ({ board: board.map(r => r.map(Boolean)), k: cur.k, m: cur.m.map(r => r.map(Boolean)), x: cur.x, y: cur.y, r: cur.r, queue: [...queue], hold, lines, level, score, over, clearing: flashRows.length > 0 });
     return () => { cancelAnimationFrame(raf); chip.stop(); removeEventListener('keydown', onDown); removeEventListener('keyup', onUp); };
   }
 };
 
 // ---------- "Ricochet Hearts" : Ada's song for Arkaneon (E minor, Em C G D, four on the floor) ----------
 PNL.songs.arkaneon = {
-  bpm: 128, bars: 8,
+  name: 'Ricochet Hearts', bpm: 128, bars: 8,
   roots: [40, 48, 43, 50],                                   // E2 C3 G2 D3
   chords: [[64, 67, 71], [60, 64, 67], [67, 71, 74], [62, 66, 69]],
   lead: [
@@ -828,10 +1255,10 @@ PNL.arkaneon = body => {
     const COLORS = { 1: '#00F0FF', 2: '#FF2E88', 3: '#B026FF', 4: '#2E6BFF', 5: '#FF1FD1', 6: '#FF2E6E', S: '#E8F0FF' };
     const CAPS = { W: '#48E5FF', M: '#FF5FB8', L: '#FF4D6D', S: '#3FA9FF', C: '#B58CFF', H: '#FFB8E6' };
     const LEVELS = PNL.arkLevels;
-    const chip = new PNL.Chip(PNL.songs.arkaneon);
+    const chip = new PNL.Chip(PNL.track('arkaneon', 0));   // one song per level : four levels, four songs
     chip.setMuted(!withMusic);
     const muteHint = body.querySelector('.mute-hint');
-    const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : 'Music on (M)'; };
+    const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : '♪ ' + chip.song.name + ' (M)'; };
     showMute();
 
     let bricks, balls, caps, bolts, parts, pad, score, lives, level, loop = 0, combo = 0;
@@ -858,7 +1285,7 @@ PNL.arkaneon = body => {
     const start = () => {
       score = 0; lives = 3; level = 1; loop = 0; over = false; paused = false; parts = [];
       Object.keys(timers).forEach(k => timers[k] = 0);
-      chip.level = 1; chip.bpm = PNL.songs.arkaneon.bpm;
+      chip.level = 1; chip.setSong(PNL.track('arkaneon', 0)); chip.bpm = chip.song.bpm; showMute();
       build(); resetPad(); chip.start();
       PNL.hs.hide(body); PNL.hs.load('arkaneon');
     };
@@ -880,7 +1307,7 @@ PNL.arkaneon = body => {
     };
     const breakNote = () => {
       // the chord playing right now, climbing with the combo
-      const ch = PNL.songs.arkaneon.chordNow(chip);
+      const ch = chip.song.chordNow(chip);
       const m = ch[combo % 3] + 12 * Math.min(2, Math.floor(combo / 3));
       chip.tone('square', m, chip.a.currentTime + .005, .12, .08);
       combo++;
@@ -898,11 +1325,11 @@ PNL.arkaneon = body => {
       if (!bricks.length) levelUp();
     };
     const levelUp = () => {
-      const ch = PNL.songs.arkaneon.chordNow(chip);
+      const ch = chip.song.chordNow(chip);
       chip.arp([ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24, ch[1] + 24, ch[2] + 24], .09);
       cleared = 1400; level++;
       if ((level - 1) % LEVELS.length === 0) loop++;
-      chip.level = level; chip.bpm = Math.min(168, PNL.songs.arkaneon.bpm + (level - 1) * 5);
+      chip.level = level; chip.setSong(PNL.track('arkaneon', level - 1)); chip.bpm = Math.min(168, chip.song.bpm + (level - 1) * 5); showMute();
       build(); resetPad();
     };
     PNL._arkPower = k => power(k);
@@ -1025,8 +1452,9 @@ PNL.arkaneon = body => {
       PNL.drawBg(g, bg, W, H, clock, pulse, .72);
       g.fillStyle = 'rgba(8,6,24,.55)'; g.fillRect(0, 0, W, 48);
       // the frame breathes with the beat
-      g.shadowColor = pulseColor; g.shadowBlur = 8 + 20 * pulse; g.strokeStyle = pulseColor; g.globalAlpha = .4 + .6 * pulse; g.lineWidth = 2;
-      g.strokeRect(1, 49, W - 2, H - 50); g.globalAlpha = 1; g.shadowBlur = 0;
+      g.strokeStyle = pulseColor; g.globalAlpha = .4 + .6 * pulse; g.lineWidth = 2;
+      PNL.halo(g, 'frame', 1, 49, W - 2, H - 50, pulseColor, 8 + 20 * pulse, PNL.framePaint, .75);
+      g.strokeRect(1, 49, W - 2, H - 50); g.globalAlpha = 1;
       // HUD
       txt('SCORE', 12, 8, 10, '#B4A9D8'); txt(String(score), 12, 22, 16, '#48E5FF');
       txt('LEVEL', W / 2, 8, 10, '#B4A9D8', 'center'); txt(String(level), W / 2, 22, 16, '#FF5FB8', 'center');
@@ -1045,20 +1473,19 @@ PNL.arkaneon = body => {
       }
       // capsules
       for (const c of caps) {
-        g.shadowColor = CAPS[c.k]; g.shadowBlur = 12; g.fillStyle = CAPS[c.k];
-        g.fillRect(c.x - 13, c.y - 6, 26, 12); g.shadowBlur = 0;
+        PNL.halo(g, 'box', c.x - 13, c.y - 6, 26, 12, CAPS[c.k], 12, PNL.boxPaint);
+        g.fillStyle = CAPS[c.k]; g.fillRect(c.x - 13, c.y - 6, 26, 12);
         txt(c.k === 'H' ? '♥' : c.k, c.x, c.y - 5, 10, '#0B0820', 'center');
       }
       // lasers
-      g.fillStyle = '#FF4D6D'; g.shadowColor = '#FF4D6D'; g.shadowBlur = 10;
-      for (const bo of bolts) g.fillRect(bo.x - 1.5, bo.y - 10, 3, 10);
-      g.shadowBlur = 0;
+      g.fillStyle = '#FF4D6D';
+      for (const bo of bolts) { PNL.halo(g, 'box', bo.x - 1.5, bo.y - 10, 3, 10, '#FF4D6D', 10, PNL.boxPaint); g.fillRect(bo.x - 1.5, bo.y - 10, 3, 10); }
       // the paddle
       const pw = padW(), pc = timers.L > 0 ? '#FF4D6D' : timers.C > 0 ? '#B58CFF' : '#48E5FF';
       PNL.tile(g, pad.x - pw / 2, pad.y, pw, 12, pc, 14 + 10 * pulse, pulse * .4);
       PNL.tile(g, pad.x - pw / 2, pad.y, 10, 12, '#FF5FB8', 8, 0); PNL.tile(g, pad.x + pw / 2 - 10, pad.y, 10, 12, '#FF5FB8', 8, 0);
       // balls
-      for (const b of balls) { g.shadowColor = '#fff'; g.shadowBlur = 14; g.fillStyle = '#F2FBFF'; g.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); g.shadowBlur = 0; }
+      for (const b of balls) { PNL.halo(g, 'box', b.x - b.r, b.y - b.r, b.r * 2, b.r * 2, '#fff', 14, PNL.boxPaint); g.fillStyle = '#F2FBFF'; g.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); }
       // sparks
       for (const p of parts) { g.globalAlpha = Math.max(0, p.life / 800); g.fillStyle = p.color; g.fillRect(p.x, p.y, 3, 3); }
       g.globalAlpha = 1;
@@ -1128,7 +1555,7 @@ PNL.arkaneon = body => {
 // ---------- "Swarm March" : Ada's song for Neon Swarm (C minor, Cm Bb Ab G). The bass walks down four notes,
 // like a heartbeat, and the swarm steps on every quarter note. Fewer invaders, faster song, faster swarm. ----------
 PNL.songs.swarm = {
-  bpm: 108, bars: 8,
+  name: 'Swarm March', bpm: 108, bars: 8,
   walk: [36, 34, 32, 31],                                      // C2 Bb1 Ab1 G1 : one per quarter note
   chords: [[60, 63, 67], [58, 62, 65], [56, 60, 63], [55, 59, 62]],
   lead: [
@@ -1218,10 +1645,10 @@ PNL.swarm = body => {
       g.restore();
     };
 
-    const chip = new PNL.Chip(PNL.songs.swarm);
+    const chip = new PNL.Chip(PNL.track('swarm', 0));   // one march per wave, four in turn
     chip.setMuted(!withMusic);
     const muteHint = body.querySelector('.mute-hint');
-    const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : 'Music on (M)'; };
+    const showMute = () => { muteHint.textContent = chip.muted ? 'Music off (M)' : '♪ ' + chip.song.name + ' (M)'; };
     showMute();
     chip.pew = () => {
       const a = chip.a, t = a.currentTime, o = a.createOscillator(), gg = a.createGain();
@@ -1234,13 +1661,13 @@ PNL.swarm = body => {
     let best = +localStorage.getItem('pnl-swarm-best') || 0, over = false, paused = false, dying = 0, cleared = 0;
     let raf = 0, last = 0, clock = 0, pulse = 0, pulseColor = '#00F0FF', shake = 0, keyL = false, keyR = false, padPrev = null, padDir = 0, holdT = 0;
 
-    const tempo = () => PNL.songs.swarm.bpm + (level - 1) * 6 + (1 - swarm.length / total) * 110;
+    const tempo = () => chip.song.bpm + (level - 1) * 6 + (1 - swarm.length / total) * 110;
     const wave = () => {
       swarm = []; frame = 0; dirX = 1;
       const top = 80 + Math.min(4, level - 1) * 14;
       ROWS.forEach(([name, color, pts], r) => { for (let c = 0; c < 9; c++) swarm.push({ name, color, pts, x: 54 + c * 40, y: top + r * 32, hit: 0 }); });
       total = swarm.length; bullets = []; shots = []; ufo = null;
-      chip.level = level; chip.bpm = tempo();
+      chip.level = level; chip.setSong(PNL.track('swarm', level - 1)); chip.bpm = tempo(); showMute();
     };
     const bunkerCv = document.createElement('canvas'); bunkerCv.width = W * 2; bunkerCv.height = 120;
     let bunkerDirty = true;
@@ -1305,7 +1732,7 @@ PNL.swarm = body => {
     const kill = s => {
       swarm.splice(swarm.indexOf(s), 1);
       score += s.pts * level; burst(s.x + 13, s.y + 10, s.color);
-      const ch = PNL.songs.swarm.chordNow(chip);
+      const ch = chip.song.chordNow(chip);
       chip.tone('square', ch[(total - swarm.length) % 3] + 12, chip.a.currentTime + .005, .1, .07);
       chip.hit(chip.a.currentTime, 2000, .08, .12);
       chip.bpm = tempo();
@@ -1373,7 +1800,8 @@ PNL.swarm = body => {
       txt('BEST', W - 12, 8, 10, '#B4A9D8', 'right'); txt(String(best), W - 12, 22, 16, '#00F0FF', 'right');
       for (let i = 0; i < lives - 1; i++) stamp('ship', 0, '#00F0FF', 104 + i * 30, 26, .8);
       // the ground line, breathing with the beat
-      g.save(); g.shadowColor = pulseColor; g.shadowBlur = 8 + 16 * pulse; g.strokeStyle = pulseColor; g.globalAlpha = .5 + .5 * pulse;
+      g.save(); g.strokeStyle = pulseColor; g.globalAlpha = .5 + .5 * pulse;
+      PNL.halo(g, 'line', 0, H - 19, W, 2, pulseColor, 8 + 16 * pulse, (c, w) => { c.beginPath(); c.moveTo(0, .5); c.lineTo(w, .5); c.stroke(); }, .75);
       g.beginPath(); g.moveTo(0, H - 18.5); g.lineTo(W, H - 18.5); g.stroke(); g.restore();
       // shields : drawn once into their own picture, redrawn only when a shot bites them
       if (bunkerDirty) {
@@ -1389,10 +1817,14 @@ PNL.swarm = body => {
       if (ufo) stamp('ufo', 0, '#FF2E88', ufo.x, 56, 1, .3 + .3 * Math.sin(clock / 80));
       // shots
       g.save(); g.globalCompositeOperation = 'lighter';
-      g.shadowColor = '#00F0FF'; g.shadowBlur = 10; g.fillStyle = '#B8FBFF';
-      for (const s of shots) g.fillRect(s.x - 1.5, s.y - 10, 3, 12);
-      g.shadowColor = '#FF1FD1'; g.fillStyle = '#FF9BEB';
-      for (const b of bullets) { const zz = (Math.floor(clock / 60) + b.x) % 2 ? 2 : -2; g.fillRect(b.x - 1.5 + (b.k ? zz : 0), b.y, 3, 4); g.fillRect(b.x - 1.5 - (b.k ? zz : 0), b.y + 4, 3, 4); }
+      g.fillStyle = '#B8FBFF';
+      for (const s of shots) { PNL.halo(g, 'box', s.x - 1.5, s.y - 10, 3, 12, '#00F0FF', 10, PNL.boxPaint); g.fillRect(s.x - 1.5, s.y - 10, 3, 12); }
+      g.fillStyle = '#FF9BEB';
+      for (const b of bullets) {
+        const zz = (Math.floor(clock / 60) + b.x) % 2 ? 2 : -2;
+        PNL.halo(g, 'box', b.x - 1.5, b.y, 3, 8, '#FF1FD1', 10, PNL.boxPaint);
+        g.fillRect(b.x - 1.5 + (b.k ? zz : 0), b.y, 3, 4); g.fillRect(b.x - 1.5 - (b.k ? zz : 0), b.y + 4, 3, 4);
+      }
       g.restore();
       // the ship
       if (!dying || (dying < 400 && Math.floor(clock / 80) % 2)) stamp('ship', 0, '#00F0FF', ship.x - 19, ship.y, 1, pulse * .4);
@@ -1460,6 +1892,7 @@ PNL.swarm = body => {
     });
     start(); raf = requestAnimationFrame(frameLoop);
     PNL._swarm = () => ({ fired, invaders: swarm.length, shots: shots.length, bullets: bullets.length, ship: Math.round(ship.x), lives, score, level, bpm: Math.round(chip.bpm), over, paused });
+    PNL._swarmView = () => ({ W, H, ship: ship.x, shipY: ship.y, inv: swarm.map(s => [s.x, s.y]), bullets: bullets.map(b => [b.x, b.y]), shots: shots.length, ufo: ufo ? ufo.x : null, lives, level, score, over, dying: dying > 0 });
     return () => { cancelAnimationFrame(raf); chip.stop(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', mouseUp); };
   }
 };
